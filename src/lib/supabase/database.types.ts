@@ -657,14 +657,14 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "email_muted": Database["public"]['Enums']["notification_kind"][],"library_layout": string,"queue_view": string,"sidebar_collapsed": NonNullable<Json>,"text_size": string,"updated_at": string,"user_id": string
+                    "email_muted": (Database["public"]['Enums']["notification_kind"])[],"library_layout": string,"queue_view": string,"sidebar_collapsed": NonNullable<Json>,"text_size": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "email_muted"?: Database["public"]['Enums']["notification_kind"][],"library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id": string
+                    "email_muted"?: (Database["public"]['Enums']["notification_kind"])[],"library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "email_muted"?: Database["public"]['Enums']["notification_kind"][],"library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id"?: string
+                    "email_muted"?: (Database["public"]['Enums']["notification_kind"])[],"library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -789,12 +789,30 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "claim_notification_emails":
-{ Args: { "max_rows"?: number }; Returns: Database["public"]["Tables"]["notifications"]["Row"][]
-                           },
             "can":
 { Args: { "p_asset_id"?: string,"perm": string }; Returns: boolean
                            },
+"claim_notification_emails":
+{ Args: { "max_rows"?: number }; Returns: {
+              "asset_id": string | null,
+"body": string,
+"created_at": string,
+"email_attempts": number,
+"email_claimed_at": string | null,
+"email_error": string | null,
+"email_status": string,
+"emailed_at": string | null,
+"id": string,
+"kind": Database["public"]['Enums']["notification_kind"],
+"read_at": string | null,
+"user_id": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "notifications"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "enqueue_promo_expiry_alerts":
 { Args: { "days_ahead"?: number }; Returns: number
                            },
