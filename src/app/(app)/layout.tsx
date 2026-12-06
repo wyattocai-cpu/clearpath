@@ -22,7 +22,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   // Sidebar badge: reviewers see what needs their review; submitters see what needs their changes.
   const needsMyReview = isSubmitterOnly(user.roles)
     ? assets.filter((a) => a.ownerId === user.id && a.stage === "revisions").length
-    : assets.filter((a) => a.assigneeId === user.id && ["triage", "checklist", "principal", "escalation"].includes(a.stage)).length;
+    : assets.filter((a) => a.assigneeId === user.id && ["submitted", "checklist", "principal", "escalation"].includes(a.stage)).length;
   return (
     <UserProvider user={user} users={users} catalog={catalog}>
       <Shell queueCount={needsMyReview} notifications={notifications} unreadCount={unread} assets={assets.map((a) => ({ id: a.id, name: a.name, stage: a.stage, product: a.product, channel: a.channel }))}>

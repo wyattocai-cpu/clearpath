@@ -24,7 +24,7 @@ import { useStored } from "@/lib/use-stored";
 type TileKey = "mine" | "revision" | "escalated" | "stuck" | "promos";
 
 const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => string; test: (a: Asset, me: string) => boolean }[] = [
-  { key: "mine", label: "Needs my review", test: (a, me) => a.assigneeId === me && ["triage", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 7).length} due this week` },
+  { key: "mine", label: "Needs my review", test: (a, me) => a.assigneeId === me && ["submitted", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 7).length} due this week` },
   { key: "revision", label: "In revision", test: (a) => a.stage === "revisions", sub: () => "Waiting on submitters" },
   { key: "escalated", label: "Escalated", tone: "escalated", test: (a) => a.stage === "escalation", sub: () => "With Legal" },
   { key: "stuck", label: "Stuck > 3 days", tone: "warn", test: isStuck, sub: (l) => (l.length ? `Oldest ${Math.max(...l.map((a) => Math.round(a.ageHours / 24)))} days` : "None") },

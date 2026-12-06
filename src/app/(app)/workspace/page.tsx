@@ -12,7 +12,7 @@ export default async function WorkspacePage() {
   // Reviewers: what's assigned to them. Submitters: their assets waiting on changes.
   const mine = assets
     .filter((a) =>
-      submitter ? a.ownerId === user.id && a.stage === "revisions" : a.assigneeId === user?.id && ["triage", "checklist", "principal", "escalation"].includes(a.stage),
+      submitter ? a.ownerId === user.id && a.stage === "revisions" : a.assigneeId === user?.id && ["submitted", "checklist", "principal", "escalation"].includes(a.stage),
     )
     .map((a) => ({ id: a.id, name: a.name, stage: a.stage, product: a.product, channel: a.channel }));
   const index = assets.map((a) => ({ id: a.id, name: a.name, stage: a.stage, product: a.product, channel: a.channel }));

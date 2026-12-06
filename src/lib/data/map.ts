@@ -11,7 +11,8 @@ export type DbCategory = DB["Enums"]["product_category"];
 
 export const STAGE_FROM_DB: Record<DbStage, Stage> = {
   submitted: "submitted",
-  triage: "triage",
+  // Triage merged into Submitted (nothing enters it any more; old rows and history read as Submitted).
+  triage: "submitted",
   checklist_review: "checklist",
   revisions: "revisions",
   escalation: "escalation",
@@ -25,7 +26,7 @@ export const STAGE_FROM_DB: Record<DbStage, Stage> = {
 
 export const STAGE_TO_DB: Partial<Record<Stage, DbStage>> = Object.fromEntries(
   Object.entries(STAGE_FROM_DB)
-    .filter(([db]) => db !== "superseded")
+    .filter(([db]) => db !== "superseded" && db !== "triage")
     .map(([db, ui]) => [ui, db]),
 ) as Partial<Record<Stage, DbStage>>;
 
@@ -93,7 +94,7 @@ const PATH: Stage[] = ["revisions", "escalation"];
 export function assetFromRow(r: QueueRow, affiliateName: Map<string, string>, now = new Date()): Asset {
   const stage = STAGE_FROM_DB[r.stage as DbStage];
   const visited = new Set((r.visited_stages ?? []).map((s) => STAGE_FROM_DB[s as DbStage]));
-  const order: Stage[] = ["submitted", "triage", "checklist", "revisions", "escalation", "principal", "locked", "published"];
+  const order: Stage[] = ["submitted", "checklist", "revisions", "escalation", "principal", "locked", "published"];
   const cur = order.indexOf(stage === "expired" ? "published" : stage);
   return {
     id: r.code!,

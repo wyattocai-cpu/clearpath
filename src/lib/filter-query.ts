@@ -34,7 +34,7 @@ type Field = {
   person?: boolean;
 };
 
-const STAGE_VALUES: Stage[] = ["submitted", "triage", "checklist", "revisions", "escalation", "principal", "locked", "published", "expired", "withdrawn"];
+const STAGE_VALUES: Stage[] = ["submitted", "checklist", "revisions", "escalation", "principal", "locked", "published", "expired", "withdrawn"];
 
 const personName = (id: string | null | undefined, ctx: QueryContext) => (id ? ctx.people.find((p) => p.id === id)?.name ?? null : null);
 const peopleValues = (ctx: QueryContext) => ["me", "none", ...ctx.people.map((p) => p.name)];

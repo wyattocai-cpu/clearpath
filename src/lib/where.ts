@@ -1,6 +1,6 @@
 import type { Asset } from "@/lib/domain";
 
-const ACTIVE = ["submitted", "triage", "checklist", "escalation", "principal"] as const;
+const ACTIVE = ["submitted", "checklist", "escalation", "principal"] as const;
 
 /** Waiting on reviewers (so the submitter may nudge). */
 export function waitingOnReviewers(a: Asset): boolean {
@@ -19,9 +19,7 @@ export function whereIs(a: Asset, name: (id: string | null) => string | undefine
   const who = name(a.assigneeId);
   switch (a.stage) {
     case "submitted":
-      return { text: "Waiting to be picked up by a reviewer", yourTurn: false };
-    case "triage":
-      return { text: who ? `Being triaged by ${who}` : "Being triaged", yourTurn: false };
+      return { text: who ? `Picked up by ${who}` : "Waiting to be picked up by a reviewer", yourTurn: false };
     case "checklist":
       return { text: who ? `In review with ${who}` : "In review", yourTurn: false };
     case "escalation":

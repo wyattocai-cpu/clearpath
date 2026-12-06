@@ -144,6 +144,12 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
       await sheet.flush();
       return moveReview(review.id, m, { reason });
     }, success);
+  /** The common pick-up: assign yourself and go straight to checklist review. */
+  const takeAndStart = () =>
+    run(async () => {
+      const assigned = await updateTriage(review.id, { assigneeId: me.id });
+      return assigned.ok ? moveReview(review.id, "send_to_review") : assigned;
+    }, "Assigned to you. Review started.");
 
   const blockedReason =
     // Mirrors the database: every item answered (pass or n/a), none failing.
@@ -152,16 +158,23 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   /* ---- header actions for this stage and user ---- */
   const actions: React.ReactNode[] = [];
   if (!viewingOld) {
-    if (stage === "submitted" && canTriage)
-      actions.push(<button key="t" type="button" className="btn primary" onClick={() => move("start_triage", "Triage started.")}>Start triage</button>);
-    if (stage === "triage" && canTriage)
-      actions.push(
-        <span key="s" title={asset.assigneeId ? undefined : "Assign a reviewer first"}>
-          <button type="button" className="btn primary" disabled={!asset.assigneeId} onClick={() => move("send_to_review", "Sent to checklist review.")}>
-            Send to checklist review
-          </button>
-        </span>,
-      );
+    // Submitted is where a review is picked up: assign, set risk and due date, comment, then start.
+    if (stage === "submitted" && canTriage) {
+      if (!asset.assigneeId && canTakeIt)
+        actions.push(
+          <button key="s" type="button" className="btn primary" onClick={takeAndStart}>
+            Assign to me and start review
+          </button>,
+        );
+      else
+        actions.push(
+          <span key="s" title={asset.assigneeId ? undefined : "Assign a reviewer first"}>
+            <button type="button" className="btn primary" disabled={!asset.assigneeId} onClick={() => move("send_to_review", asset.assigneeId === me.id ? "Review started." : "Sent to checklist review.")}>
+              {asset.assigneeId === me.id ? "Start review" : "Send to checklist review"}
+            </button>
+          </span>,
+        );
+    }
     if (stage === "escalation" && allowed("review.resolve_escalation"))
       actions.push(
         <button key="r" type="button" className="btn primary" onClick={() => move("resolve_escalation", "Escalation resolved. Sent back to the reviewer.")}>

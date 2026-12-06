@@ -142,7 +142,6 @@ export async function setCommentResolved(commentId: string, resolved: boolean): 
 /* ---------------- Workflow ---------------- */
 
 export type Move =
-  | "start_triage"
   | "send_to_review"
   | "approve"
   | "final_signoff"
@@ -161,7 +160,6 @@ export async function moveReview(reviewId: string, move: Move, opts: { reason?: 
 
   const patch: Database["public"]["Tables"]["reviews"]["Update"] = {};
   const to: Record<Move, DbStage> = {
-    start_triage: "triage",
     send_to_review: "checklist_review",
     approve: "principal_signoff",
     final_signoff: "locked",
@@ -217,7 +215,7 @@ export async function updateTriage(reviewId: string, patch: { assigneeId?: strin
   if (patch.dueDate !== undefined) update.due_date = patch.dueDate;
   const { error, count } = await supabase.from("reviews").update(update, { count: "exact" }).eq("id", reviewId);
   if (error) return fail(error.message);
-  if (!count) return fail("You can’t triage this review.");
+  if (!count) return fail("You can’t change who reviews this, or its risk and due date.");
   return done();
 }
 

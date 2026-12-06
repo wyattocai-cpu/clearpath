@@ -54,12 +54,11 @@ export type Channel = (typeof CHANNELS)[number];
 
 /* ---------- Workflow (the workflow_stage enum) ---------- */
 
-export type Stage = "submitted" | "triage" | "checklist" | "revisions" | "escalation" | "principal" | "locked" | "published" | "expired" | "withdrawn";
+export type Stage = "submitted" | "checklist" | "revisions" | "escalation" | "principal" | "locked" | "published" | "expired" | "withdrawn";
 
 /** The stages shown on the stage bar, in order. */
 export const STAGES: { key: Stage; label: string }[] = [
   { key: "submitted", label: "Submitted" },
-  { key: "triage", label: "Triage" },
   { key: "checklist", label: "Checklist review" },
   { key: "revisions", label: "Revisions" },
   { key: "escalation", label: "Escalation" },
@@ -69,7 +68,7 @@ export const STAGES: { key: Stage; label: string }[] = [
 ];
 
 /** Stages with work in progress (the queue board's columns). */
-export const BOARD_STAGES: Stage[] = ["submitted", "triage", "checklist", "revisions", "escalation", "principal"];
+export const BOARD_STAGES: Stage[] = ["submitted", "checklist", "revisions", "escalation", "principal"];
 
 export function stageLabel(stage: Stage): string {
   if (stage === "locked") return "Approved";
