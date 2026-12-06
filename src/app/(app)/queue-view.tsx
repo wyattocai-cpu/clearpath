@@ -356,13 +356,12 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                   onKeyDown={(e) => e.key === "Enter" && onOpen(a)}
                 >
                   <Thumb asset={a} />
-                  <div className="name">
-                    {a.name} <NudgeMark at={a.nudgedAt} />
-                  </div>
+                  <div className="name">{a.name}</div>
                   <div className="sub">{a.product}</div>
                   <div className="foot">
                     <RiskPill risk={a.risk} />
                     <Badge>v{a.version}</Badge>
+                    <NudgeMark at={a.nudgedAt} />
                     <span className="age">{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</span>
                     <span title={dir.get(a.assigneeId)?.name ?? "Unassigned"}>
                       <Avatar name={dir.get(a.assigneeId)?.name} />

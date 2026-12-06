@@ -1453,3 +1453,8 @@
     align-items: flex-start;
   }
 }
+@layer components {
+  .board-card .foot .nudge-mark {
+    margin-left: 0;
+  }
+}
