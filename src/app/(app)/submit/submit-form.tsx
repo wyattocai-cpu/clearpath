@@ -221,7 +221,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   const productLabel = (p: { name: string; category: DbCategory }) => `${PRODUCT_FROM_DB[p.category]} — ${p.name}`;
 
   return (
-    <div className="sub">
+    <div className="sub-page">
       <div className="sub-flow">
         <div className="page-head">
           <h1>{base ? `New version of ${base.title}` : "New submission"}</h1>

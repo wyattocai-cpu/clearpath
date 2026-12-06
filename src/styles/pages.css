@@ -420,7 +420,7 @@
   }
 
   /* ================= New Submission ================= */
-  .sub {
+  .sub-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--sub-progress-width);
     gap: var(--region-gap);
@@ -609,7 +609,7 @@
     gap: var(--space-2);
   }
   @media (max-width: 960px) {
-    .sub {
+    .sub-page {
       grid-template-columns: minmax(0, 1fr);
     }
     .sub-progress {
