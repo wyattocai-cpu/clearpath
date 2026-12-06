@@ -43,14 +43,14 @@ export type Database = {
                   ]
                 },"ai_prechecks": {
                   Row: {
-                    "asset_id": string,"content_hash": string,"created_at": string,"created_by": string,"id": string,"model": string | null,"prompt_version": string | null,"results": NonNullable<Json>,"status": string,"status_reason": string | null,"storage_path": string
+                    "asset_id": string | null,"content_hash": string,"created_at": string,"created_by": string,"id": string,"model": string | null,"prompt_version": string | null,"results": NonNullable<Json>,"status": string,"status_reason": string | null,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"content_hash": string,"created_at"?: string,"created_by": string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status": string,"status_reason"?: string | null,"storage_path": string
+                    "asset_id"?: string | null,"content_hash": string,"created_at"?: string,"created_by": string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status": string,"status_reason"?: string | null,"storage_path": string
                   }
                   Update: {
-                    "asset_id"?: string,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status"?: string,"status_reason"?: string | null,"storage_path"?: string
+                    "asset_id"?: string | null,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status"?: string,"status_reason"?: string | null,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -75,14 +75,14 @@ isOneToOne: false
                   ]
                 },"asset_versions": {
                   Row: {
-                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at": string,"due_date": string | null,"file_name": string,"file_size": number,"id": string,"mime_type": string,"precheck_id": string | null,"precheck_overrides": Json | null,"reviewer_notes": string | null,"storage_path": string,"submitted_by": string,"version": number
+                    "asset_id": string,"change_summary": string | null,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at": string,"due_date": string | null,"file_name": string,"file_size": number,"id": string,"mime_type": string,"precheck_id": string | null,"precheck_overrides": Json | null,"reviewer_notes": string | null,"storage_path": string,"submitted_by": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at"?: string,"due_date"?: string | null,"file_name": string,"file_size": number,"id"?: string,"mime_type": string,"precheck_id"?: string | null,"precheck_overrides"?: Json | null,"reviewer_notes"?: string | null,"storage_path": string,"submitted_by": string,"version": number
+                    "asset_id": string,"change_summary"?: string | null,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at"?: string,"due_date"?: string | null,"file_name": string,"file_size": number,"id"?: string,"mime_type": string,"precheck_id"?: string | null,"precheck_overrides"?: Json | null,"reviewer_notes"?: string | null,"storage_path": string,"submitted_by": string,"version": number
                   }
                   Update: {
-                    "asset_id"?: string,"change_summary"?: string,"change_type"?: Database["public"]['Enums']["change_type"],"content_hash"?: string,"created_at"?: string,"due_date"?: string | null,"file_name"?: string,"file_size"?: number,"id"?: string,"mime_type"?: string,"precheck_id"?: string | null,"precheck_overrides"?: Json | null,"reviewer_notes"?: string | null,"storage_path"?: string,"submitted_by"?: string,"version"?: number
+                    "asset_id"?: string,"change_summary"?: string | null,"change_type"?: Database["public"]['Enums']["change_type"],"content_hash"?: string,"created_at"?: string,"due_date"?: string | null,"file_name"?: string,"file_size"?: number,"id"?: string,"mime_type"?: string,"precheck_id"?: string | null,"precheck_overrides"?: Json | null,"reviewer_notes"?: string | null,"storage_path"?: string,"submitted_by"?: string,"version"?: number
                   }
                   Relationships: [
                     {

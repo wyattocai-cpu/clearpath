@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, Download, Eye, EyeOff, Info, Lock, MessageSquarePlus, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, BellRing, ChevronDown, ChevronUp, Download, Eye, EyeOff, Info, Lock, MessageSquarePlus, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -28,6 +28,8 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const [tab, setTab] = useState<Tab>(() => (isOwnerView && comments.some((c) => !c.resolved) ? "comments" : "checklist"));
   const justSubmitted = useSearchParams().get("submitted") === "1";
   const [version, setVersion] = useState(asset.version);
+  /** AI notes on checklist items start collapsed; this expands them all. */
+  const [aiAll, setAiAll] = useState(false);
   /** Version shown beside the selected one; null = single view. */
   const [compareWith, setCompareWith] = useState<number | null>(null);
   const compare = compareWith !== null && compareWith !== version;
@@ -484,8 +486,9 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                     const flagged = all.filter((i) => i.ai?.verdict === "flagged");
                     const overridden = flagged.filter((i) => i.ai?.override);
                     return (
-                      <p className="hint row" style={{ gap: 6 }}>
+                      <p className="hint ai-summary">
                         <Sparkles size={12} aria-hidden />
+                        <span>
                         {review.precheck.status === "done"
                           ? flagged.length
                             ? `AI pre-check flagged ${flagged.length} of ${all.length}; the submitter overrode ${overridden.length}. AI notes are hints: check every item yourself.`
@@ -493,6 +496,12 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                           : review.precheck.status === "skipped"
                             ? `AI pre-check skipped: ${review.precheck.reason ?? "not applicable"}`
                             : `AI pre-check didn’t run: ${review.precheck.reason ?? "unknown error"}`}
+                        </span>
+                        {all.length > 0 && (
+                          <button type="button" className="btn ghost sm" onClick={() => setAiAll(!aiAll)}>
+                            {aiAll ? "Collapse AI notes" : "Expand AI notes"}
+                          </button>
+                        )}
                       </p>
                     );
                   })()}
@@ -522,6 +531,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                     <ul>
                       {g.items.map((it) => (
                         <CheckRow
+                          aiOpen={aiAll}
                           key={it.id}
                           item={it}
                           editable={canCheck && !pending}
@@ -562,7 +572,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                         {v.version === version && v.version !== asset.version && <Badge>Viewing</Badge>}
                       </div>
                       <div style={{ marginTop: 4 }}>
-                        <span className="actor">{dir.get(v.byId)?.name ?? "—"}</span> <span className="role">· {v.summary}</span>
+                        <span className="actor">{dir.get(v.byId)?.name ?? "—"}</span> {v.summary && <span className="role">· {v.summary}</span>}
                       </div>
                       <div className="small muted mono">{v.fileName}</div>
                       <div className="ws-history-actions">
@@ -679,18 +689,23 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
 
 function CheckRow({
   item,
+  aiOpen,
   editable,
   pin,
   onPin,
   onSet,
 }: {
   item: ChecklistItem;
+  /** Expand the AI note (set for all items from the checklist header). */
+  aiOpen: boolean;
   editable: boolean;
   pin: number | null;
   onPin: (p: number) => void;
   onSet: (r: CheckResult, note?: string) => void;
 }) {
   const [noting, setNoting] = useState(false);
+  const [aiShown, setAiShown] = useState(false);
+  const aiExpanded = aiOpen || aiShown;
   const [draft, setDraft] = useState(item.note ?? "");
   const r = item.result;
   const click = (next: CheckResult) => {
@@ -721,13 +736,15 @@ function CheckRow({
         <p className="guidance">{item.guidance}</p>
         {item.ai && (
           <div className="ai-hint">
-            <div className="ai-line">
+            <button type="button" className="ai-toggle" aria-expanded={aiExpanded} onClick={() => setAiShown(!aiShown)} disabled={aiOpen}>
               <span className="tag ai">
                 <Sparkles size={9} aria-hidden /> {item.ai.verdict === "flagged" ? "AI flagged" : item.ai.verdict === "ok" ? "AI: looks OK" : "AI: can’t tell"}
+                {item.ai.override ? " · overridden" : ""}
               </span>
-              {item.ai.finding && <span className="muted">{item.ai.finding}</span>}
-            </div>
-            {item.ai.override && (
+              {(item.ai.finding || item.ai.override) && (aiExpanded ? <ChevronUp size={12} className="chev" /> : <ChevronDown size={12} className="chev" />)}
+            </button>
+            {aiExpanded && item.ai.finding && <p className="ai-note muted">{item.ai.finding}</p>}
+            {aiExpanded && item.ai.override && (
               <div className="override">
                 <span className="strong">Submitter overrode:</span> {item.ai.override}
               </div>

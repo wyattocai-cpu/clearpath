@@ -81,7 +81,6 @@ export async function finishSubmission(input: {
   const { data: claims } = await supabase.auth.getClaims();
   const me = claims?.claims?.sub;
   if (!me) return { ok: false, error: "Your session has expired. Sign in again." };
-  if (!input.summary.trim()) return { ok: false, error: "Add a change summary." };
 
   const { data: version, error } = await supabase
     .from("asset_versions")
@@ -94,7 +93,7 @@ export async function finishSubmission(input: {
       file_size: input.fileSize,
       content_hash: input.contentHash,
       change_type: input.changeType,
-      change_summary: input.summary.trim(),
+      change_summary: input.summary.trim() || null,
       reviewer_notes: input.notes.trim() || null,
       due_date: input.dueDate || null,
       precheck_id: input.precheckId ?? null,

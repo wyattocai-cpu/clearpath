@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, FileText, Sparkles, Upload } from "lucide-react";
 import { Pill, RiskPill } from "@/components/kit";
+import { useCurrentUser } from "@/components/user-context";
 import { runAiPrecheck, type PrecheckItem } from "@/lib/actions/precheck";
 import { finishSubmission, startSubmission } from "@/lib/actions/submit";
 import { CHANNEL_FROM_DB, CHANNEL_TO_DB, PRODUCT_FROM_DB, type DbCategory, type DbChannel } from "@/lib/data/map";
@@ -95,6 +96,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   const router = useRouter();
   const base = ref.base;
   const lockedAffiliate = ref.myAffiliateId;
+  const me = useCurrentUser();
 
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -120,11 +122,22 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   const [error, setError] = useState<string | null>(null);
   /** Kept across retries so a failed upload doesn't create a second asset. */
   const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
-  /** The file as uploaded, so overriding AI flags doesn't upload it again. */
+  /** The file as uploaded to the asset, so a retry doesn't upload it again. */
   const [uploaded, setUploaded] = useState<{ file: File; path: string; hash: string } | null>(null);
-  /** AI pre-check of the uploaded file (new submissions only); flags must be fixed or overridden. */
-  const [precheck, setPrecheck] = useState<{ path: string; id: string | null; results: PrecheckItem[] } | null>(null);
+  /** The file in the submitter's drafts folder, where the AI check reads it. */
+  const draftRef = useRef<{ file: File; path: string; hash: string } | null>(null);
+  /** AI pre-check (new submissions only), for the inputs in `key`; flags must be fixed or overridden. */
+  const [precheck, setPrecheck] = useState<{
+    key: string;
+    status: "running" | "done" | "skipped" | "error";
+    id: string | null;
+    results: PrecheckItem[];
+    reason?: string;
+  } | null>(null);
+  const runSeq = useRef(0);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
+  /** Disclosure text the AI found in the file, by kind; tagged "From file" while the field still matches. */
+  const [aiFound, setAiFound] = useState<Record<string, string>>({});
   const [showPassed, setShowPassed] = useState(false);
   // Name, product, channel and affiliate are fixed once the draft asset exists (they decide the checklist).
   const identityLocked = !!base || !!createdAssetId;
@@ -149,14 +162,26 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   const checkCount = groups.reduce((n, g) => n + g.items.length, 0);
   const risk = category && changeType ? startingRisk(category, changeType, affiliateFlag) : null;
 
-  const detailFields = [!!title.trim(), !!productId, !!channel, !isAffiliate || !!affiliateId, !!changeType, !!summary.trim()];
+  const detailFields = [!!title.trim(), !!productId, !!channel, !isAffiliate || !!affiliateId, !!changeType];
   const detailsTotal = detailFields.length;
   const detailsFilled = detailFields.filter(Boolean).length;
   const missingDisc = kinds.filter((k) => !disc[k.id]?.text.trim());
+
+  // The AI check runs by itself for new submissions once the file and the inputs that pick the checklist are set.
+  const checkReady = !base && !!file && !!product && !!dbChannel && (!isAffiliate || !!affiliateId);
+  const checkKey = checkReady
+    ? [file.name, file.size, file.lastModified, productId, dbChannel, isAffiliate ? affiliateId : "", promoStart, promoEnd].join("|")
+    : null;
+  const check = precheck && precheck.key === checkKey ? precheck : null;
+  const checkPending = checkReady && (!check || check.status === "running");
+  const flags = check?.status === "done" ? check.results.filter((r) => r.verdict === "flagged") : [];
+  const unresolved = flags.filter((f) => !overrides[f.code]?.trim());
+
   const sections = [
     { id: "s-asset", label: "Asset", done: !!file },
     { id: "s-details", label: "Details", done: detailsFilled === detailsTotal },
-    { id: "s-disclosures", label: "Disclosures", done: !!category && !!dbChannel && missingDisc.length === 0 },
+    ...(base ? [] : [{ id: "s-ai", label: "AI check", done: !!check && check.status !== "running" && unresolved.length === 0 }]),
+    { id: "s-disclosures", label: "Disclosures", done: !!category && !!dbChannel },
     { id: "s-review", label: "Review", done: false },
   ];
   const currentIdx = sections.findIndex((s) => !s.done);
@@ -164,11 +189,9 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   const missing: string[] = [];
   if (!file) missing.push("asset file");
   if (detailsFilled < detailsTotal) missing.push(`${detailsTotal - detailsFilled} detail${detailsTotal - detailsFilled > 1 ? "s" : ""}`);
-  if (missingDisc.length) missing.push(missingDisc.map((k) => `${k.name.toLowerCase()}`).join(", "));
   if (promoStart && promoEnd && promoEnd < promoStart) missing.push("promo end after start");
   if (dueDate && dueDate < today) missing.push("a due date that isn’t in the past");
-  const flags = precheck?.results.filter((r) => r.verdict === "flagged") ?? [];
-  const unresolved = flags.filter((f) => !overrides[f.code]?.trim());
+  if (checkPending) missing.push("the AI check to finish");
   if (unresolved.length) missing.push(`a reason for ${unresolved.length} AI flag${unresolved.length > 1 ? "s" : ""} (or replace the file)`);
   const canSubmit = missing.length === 0 && !busy;
 
@@ -180,13 +203,63 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
     if (f.size > MAX_BYTES) return setFileError("Files can be up to 50 MB.");
     setFileError(null);
     setFile(f);
-    // A new file needs a new AI check.
-    setPrecheck(null);
     setOverrides({});
   };
 
   const updateDisc = (kindId: string, patch: Partial<DiscRow>) =>
     setDisc((d) => ({ ...d, [kindId]: { ...(d[kindId] ?? { text: "", placement: "footer" }), ...patch } }));
+
+  /** Upload the file to the drafts folder (once per file) and have the server check it. */
+  const runCheck = async (key: string) => {
+    if (!file || !product || !dbChannel) return;
+    const seq = ++runSeq.current;
+    const set = (v: NonNullable<typeof precheck>) => seq === runSeq.current && setPrecheck(v);
+    set({ key, status: "running", id: null, results: [] });
+    try {
+      let d = draftRef.current?.file === file ? draftRef.current : null;
+      if (!d) {
+        const hash = await sha256(file);
+        const safe = file.name.replace(/[^\w.-]+/g, "-").slice(-80);
+        const path = `drafts/${me.id}/${crypto.randomUUID().slice(0, 8)}-${safe}`;
+        const { error: upErr } = await createClient().storage.from("asset-files").upload(path, file, { contentType: file.type, upsert: false });
+        if (upErr) throw new Error(`Couldn’t upload the file for the AI check: ${upErr.message}`);
+        d = { file, path, hash };
+        draftRef.current = d;
+      }
+      const out = await runAiPrecheck({
+        draftPath: d.path,
+        contentHash: d.hash,
+        mimeType: file.type,
+        title,
+        productId: product.id,
+        channel: dbChannel,
+        affiliateId: isAffiliate ? affiliateId || null : null,
+        promoStart: promoStart || null,
+        promoEnd: promoEnd || null,
+      });
+      if (seq !== runSeq.current) return;
+      if (!out.ok) return set({ key, status: "error", id: null, results: [], reason: out.error });
+      if (out.status !== "done") return set({ key, status: out.status, id: out.precheckId, results: [], reason: out.reason });
+      set({ key, status: "done", id: out.precheckId, results: out.results });
+      // Fill in disclosures the AI found, without touching anything the submitter typed.
+      const found = out.disclosures;
+      setDisc((prev) => {
+        const next = { ...prev };
+        for (const f of found) if (!next[f.kindId]?.text.trim()) next[f.kindId] = { text: f.text, placement: f.placement };
+        return next;
+      });
+      setAiFound(Object.fromEntries(found.map((f) => [f.kindId, f.text])));
+    } catch (e) {
+      set({ key, status: "error", id: null, results: [], reason: e instanceof Error ? e.message : "The AI check failed." });
+    }
+  };
+
+  // Start (or restart) the check shortly after its inputs settle.
+  useEffect(() => {
+    if (!checkKey) return;
+    const t = setTimeout(() => void runCheck(checkKey), 700);
+    return () => clearTimeout(t);
+  }, [checkKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     if (!file || !product || !dbChannel || !changeType) return;
@@ -212,7 +285,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
       let up = uploaded?.file === file ? uploaded : null;
       if (!up) {
         setBusy("Uploading the file…");
-        const hash = await sha256(file);
+        const hash = draftRef.current?.file === file ? draftRef.current.hash : await sha256(file);
         const safe = file.name.replace(/[^\w.-]+/g, "-").slice(-80);
         const path = `${assetId}/${crypto.randomUUID().slice(0, 8)}-${safe}`;
         const { error: upErr } = await createClient().storage.from("asset-files").upload(path, file, { contentType: file.type, upsert: false });
@@ -223,21 +296,6 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
       const { path, hash } = up;
       const discRows = kinds.map((k) => ({ kindId: k.id, text: disc[k.id]?.text ?? "", placement: disc[k.id]?.placement ?? "footer" }));
 
-      // 2b. New submissions: AI pre-check. Stop if it flags anything; otherwise carry on.
-      let check = precheck?.path === path ? precheck : null;
-      if (!base && !check) {
-        setBusy(`AI is checking ${checkCount} items… (up to a minute)`);
-        const out = await runAiPrecheck({ assetId, storagePath: path, contentHash: hash, disclosures: discRows });
-        if (!out.ok) throw new Error(out.error);
-        check = { path, id: out.precheckId, results: out.status === "done" ? out.results : [] };
-        setPrecheck(check);
-        if (check.results.some((r) => r.verdict === "flagged")) {
-          setBusy(null);
-          requestAnimationFrame(() => scrollTo("s-ai"));
-          return;
-        }
-      }
-      const flagged = check?.results.filter((r) => r.verdict === "flagged") ?? [];
 
       // 3. Record the version and its disclosures; the database opens the review.
       setBusy("Opening the review…");
@@ -254,9 +312,11 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
         dueDate: dueDate || null,
         disclosures: discRows,
         precheckId: check?.id ?? null,
-        overrides: Object.fromEntries(flagged.map((f) => [f.code, overrides[f.code]?.trim() ?? ""])),
+        overrides: Object.fromEntries(flags.map((f) => [f.code, overrides[f.code]?.trim() ?? ""])),
       });
       if (!done.ok) throw new Error(done.error);
+      // The draft copy was only for the AI check.
+      if (draftRef.current) void createClient().storage.from("asset-files").remove([draftRef.current.path]);
       router.push(`/assets/${done.code}?submitted=1`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -340,7 +400,6 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
                 <span className="muted small">{fmtSize(file.size)}</span>
                 <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => {
                     setFile(null);
-                    setPrecheck(null);
                     setOverrides({});
                   }} disabled={!!busy}>
                   Replace
@@ -349,6 +408,88 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             </section>
             {renderDetails()}
           </div>
+        )}
+
+        {/* AI pre-check (new submissions): runs by itself once the file, product and channel are set */}
+        {!base && checkReady && (
+          <section id="s-ai" className="card sub-section ai-check" aria-live="polite">
+            <div className="sub-section-head">
+              <span className={`ai-check-icon ${checkPending ? "busy" : ""}`} aria-hidden>
+                <Sparkles size={14} />
+              </span>
+              <h2>AI check</h2>
+              <span className="small muted" style={{ marginLeft: "auto" }}>
+                {checkPending
+                  ? "Checking…"
+                  : check?.status === "done"
+                    ? flags.length
+                      ? `${flags.length} flagged of ${check.results.length}`
+                      : `Nothing flagged in ${check.results.length} items`
+                    : check?.status === "skipped"
+                      ? "Skipped"
+                      : "Didn’t run"}
+              </span>
+            </div>
+            {checkPending ? (
+              <p className="small muted ai-check-intro">
+                Checking your file against {checkCount} checklist items. This usually takes 15–30 seconds; keep filling in the form.
+              </p>
+            ) : check && check.status !== "done" ? (
+              <p className="small muted ai-check-intro">
+                {check.reason} {check.status === "error" ? "You can still submit; a reviewer will check everything." : ""}
+              </p>
+            ) : check ? (
+              <>
+                <p className="small muted ai-check-intro">
+                  {flags.length
+                    ? "Fix these and replace the file, or override any you think the AI got wrong. Your reason goes to the reviewer, and a person reviews every item either way."
+                    : "Nothing to fix. A reviewer still checks every item."}
+                </p>
+                {flags.length > 0 && (
+                  <ul className="ai-flags">
+                    {flags.map((f) => (
+                      <li key={f.code}>
+                        <div className="ai-flag-head">
+                          <span className="tag fail">Flagged</span>
+                          <span className="strong">{f.title}</span>
+                          <span className="code mono muted small">{f.code}</span>
+                          {f.isBlocker && <span className="tag blocker">Blocker</span>}
+                        </div>
+                        <p className="ai-finding">{f.finding}</p>
+                        <label className="field">
+                          <span className="label">Override reason</span>
+                          <input
+                            className="input"
+                            value={overrides[f.code] ?? ""}
+                            onChange={(e) => setOverrides((o) => ({ ...o, [f.code]: e.target.value }))}
+                            placeholder="Why is this fine as it is?"
+                          />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" className="btn ghost sm" onClick={() => setShowPassed(!showPassed)}>
+                  {showPassed ? "Hide" : "Show"} the other {check.results.length - flags.length} {showPassed ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+                {showPassed && (
+                  <ul className="ai-others small">
+                    {check.results
+                      .filter((r) => r.verdict !== "flagged")
+                      .map((r) => (
+                        <li key={r.code}>
+                          <span className={`tag ${r.verdict === "ok" ? "pass" : ""}`}>{r.verdict === "ok" ? "Looks OK" : "Can’t tell"}</span>
+                          <span>
+                            <span className="strong">{r.title}</span> <span className="code mono muted">{r.code}</span>
+                            {r.finding && <span className="muted"> · {r.finding}</span>}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                )}
+              </>
+            ) : null}
+          </section>
         )}
 
         {/* Checklist preview strip */}
@@ -405,9 +546,15 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             title="Disclosures"
             done={sections[2].done}
             current={currentIdx === 2}
-            meta={kinds.length ? `${kinds.length - missingDisc.length} of ${kinds.length} added` : category && dbChannel ? "None required" : "Pick a product and channel first"}
+            meta={kinds.length ? `${kinds.length - missingDisc.length} of ${kinds.length} listed · optional` : category && dbChannel ? "None expected" : "Pick a product and channel first"}
           />
-          {kinds.length === 0 && <p className="muted">Required disclosures depend on the product, channel and affiliate status.</p>}
+          {kinds.length === 0 ? (
+            <p className="muted">Expected disclosures depend on the product, channel and affiliate status.</p>
+          ) : (
+            <p className="small muted" style={{ marginTop: 0 }}>
+              Disclosures this kind of asset usually needs. List how each appears so reviewers can find it{!base ? "; the AI check fills in any it finds in your file" : ""}.
+            </p>
+          )}
           <ul className="sub-disc">
             {kinds.map((k) => {
               const row = disc[k.id];
@@ -429,74 +576,18 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
                       </option>
                     ))}
                   </select>
-                  <Pill tone={present ? "pass" : "fail"}>{present ? "Present" : "Missing"}</Pill>
+                  {present && aiFound[k.id] === row?.text ? (
+                    <span className="tag ai" title="Found in your file by the AI check. Edit it if it’s wrong.">
+                      <Sparkles size={9} aria-hidden /> From file
+                    </span>
+                  ) : (
+                    <Pill tone={present ? "pass" : "plain"}>{present ? "Listed" : "Not listed"}</Pill>
+                  )}
                 </li>
               );
             })}
           </ul>
         </section>
-
-        {/* AI pre-check results (new submissions) */}
-        {precheck && precheck.results.length > 0 && (
-          <section id="s-ai" className="card sub-section ai-check" aria-live="polite">
-            <div className="sub-section-head">
-              <span className="ai-check-icon" aria-hidden>
-                <Sparkles size={14} />
-              </span>
-              <h2>AI pre-check</h2>
-              <span className="small muted" style={{ marginLeft: "auto" }}>
-                {flags.length ? `${flags.length} flagged of ${precheck.results.length}` : `Nothing flagged in ${precheck.results.length} items`}
-              </span>
-            </div>
-            {flags.length > 0 && (
-              <>
-                <p className="small muted ai-check-intro">
-                  Fix these and replace the file, or override any you think the AI got wrong. Your reason goes to the reviewer, and a person reviews every item either way.
-                </p>
-                <ul className="ai-flags">
-                  {flags.map((f) => (
-                    <li key={f.code}>
-                      <div className="row">
-                        <span className="tag fail">Flagged</span>
-                        <span className="strong">{f.title}</span>
-                        <span className="code mono muted small">{f.code}</span>
-                        {f.isBlocker && <span className="tag blocker">Blocker</span>}
-                      </div>
-                      <p className="ai-finding">{f.finding}</p>
-                      <label className="field">
-                        <span className="label">Override reason</span>
-                        <input
-                          className="input"
-                          value={overrides[f.code] ?? ""}
-                          onChange={(e) => setOverrides((o) => ({ ...o, [f.code]: e.target.value }))}
-                          placeholder="Why is this fine as it is?"
-                        />
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            <button type="button" className="btn ghost sm" onClick={() => setShowPassed(!showPassed)}>
-              {showPassed ? "Hide" : "Show"} the other {precheck.results.length - flags.length} {showPassed ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            </button>
-            {showPassed && (
-              <ul className="ai-others small">
-                {precheck.results
-                  .filter((r) => r.verdict !== "flagged")
-                  .map((r) => (
-                    <li key={r.code}>
-                      <span className={`tag ${r.verdict === "ok" ? "pass" : "neutral"}`}>{r.verdict === "ok" ? "Looks OK" : "Can’t tell"}</span>
-                      <span>
-                        <span className="strong">{r.title}</span> <span className="code mono muted">{r.code}</span>
-                        {r.finding && <span className="muted"> · {r.finding}</span>}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            )}
-          </section>
-        )}
 
         {/* 4: Review */}
         <section id="s-review" className="card sub-section">
@@ -545,7 +636,14 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
         </ol>
         <div className="sub-buttons">
           <button type="button" className="btn primary block" disabled={!canSubmit} onClick={submit}>
-            {busy ?? (base ? `Submit v${base.version + 1} for review` : flags.length ? `Submit with ${flags.length} override${flags.length > 1 ? "s" : ""}` : "Submit for review")}
+            {busy ??
+              (base
+                ? `Submit v${base.version + 1} for review`
+                : checkPending
+                  ? "Waiting for the AI check…"
+                  : flags.length
+                    ? `Submit with ${flags.length} override${flags.length > 1 ? "s" : ""}`
+                    : "Submit for review")}
           </button>
           {!canSubmit && !busy && <p className="hint">Missing: {missing.join(", ")}</p>}
           {error && (
@@ -648,7 +746,9 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             </div>
           </fieldset>
           <label className="field full">
-            <span className="label">{base ? "What changed?" : "Summary"}</span>
+            <span className="label">
+              {base ? "What changed?" : "Summary"} <span className="muted">(optional)</span>
+            </span>
             <textarea
               className="textarea"
               placeholder={base ? "What did you change since the last version? Mention the reviewer comments you addressed." : "What is this asset and where will it run?"}

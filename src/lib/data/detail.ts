@@ -217,13 +217,13 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       version: v.version,
       date: fmtUpdated(v.created_at, now),
       byId: v.submitted_by,
-      summary: v.change_summary,
+      summary: v.change_summary ?? "",
       outcome: superseded ? "Replaced by a newer version" : raw === "revisions" ? "Changes requested" : stageLabel(st),
       tone: superseded ? "plain" : raw === "revisions" ? "warn" : stageTone(st),
       fileName: v.file_name,
       mimeType: v.mime_type,
       fileUrl: urlFor.get(v.storage_path) ?? null,
-      restoredFrom: Number(v.change_summary.match(/^Restored from v(\d+)/)?.[1]) || null,
+      restoredFrom: Number((v.change_summary ?? "").match(/^Restored from v(\d+)/)?.[1]) || null,
     };
   });
 

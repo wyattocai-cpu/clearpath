@@ -1621,22 +1621,70 @@
     gap: 4px;
     font-size: var(--size-small);
   }
-  /* Badge on the left, note beside it; wrapped lines stay in the note's column. */
-  .ai-line {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-2);
-    line-height: 1.45;
-  }
-  .ai-line .tag {
-    margin-top: 1px;
-    white-space: nowrap;
-  }
   .ai-hint .override {
     margin-left: 2px;
     padding-left: var(--space-2);
     border-left: 2px solid var(--line);
     line-height: 1.45;
+  }
+}
+
+@layer components {
+  .ai-flag-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .ai-check-icon.busy {
+    animation: ai-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes ai-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ai-check-icon.busy {
+      animation: none;
+    }
+  }
+  /* Workspace: AI notes start collapsed */
+  .ai-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+  }
+  .ai-toggle .chev {
+    color: var(--ink-muted);
+  }
+}
+
+@layer components {
+  .ai-note {
+    margin: 0;
+    line-height: 1.45;
+  }
+  .ai-toggle:disabled {
+    cursor: default;
+  }
+  .ai-summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .ai-summary > svg {
+    flex: none;
+    margin-top: 3px;
+  }
+  .ai-summary .btn {
+    margin-left: auto;
+    flex: none;
   }
 }

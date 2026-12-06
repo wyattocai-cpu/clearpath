@@ -344,7 +344,7 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
                       <Pill tone={v.tone}>{v.outcome}</Pill>
                     </div>
                     <div style={{ marginTop: 3 }}>
-                      <span className="actor">{v.by}</span> <span className="role">· {v.summary}</span>
+                      <span className="actor">{v.by}</span> {v.summary && <span className="role">· {v.summary}</span>}
                     </div>
                   </div>
                 </li>
