@@ -618,7 +618,7 @@ isOneToOne: false
           Views: {
             "asset_queue": {
                   Row: {
-                    "affiliate_id": string | null,"assignee_id": string | null,"change_type": Database["public"]['Enums']["change_type"],"channel": Database["public"]['Enums']["channel"],"code": string,"due_date": string | null,"id": string,"is_stuck": boolean | null,"owner_id": string,"product_category": Database["public"]['Enums']["product_category"],"product_id": string,"product_name": string,"promo_end": string | null,"promo_expiring": boolean | null,"promo_start": string | null,"review_id": string,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"title": string,"updated_at": string,"version": number,"version_created_at": string,"version_id": string,"version_submitted_by": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
+                    "affiliate_id": string | null,"assignee_id": string | null,"brand_approved_by": string | null,"change_type": Database["public"]['Enums']["change_type"],"channel": Database["public"]['Enums']["channel"],"code": string,"due_date": string | null,"final_signoff_by": string | null,"id": string,"is_stuck": boolean | null,"owner_id": string,"product_category": Database["public"]['Enums']["product_category"],"product_id": string,"product_name": string,"promo_end": string | null,"promo_expiring": boolean | null,"promo_start": string | null,"review_id": string,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"title": string,"updated_at": string,"version": number,"version_created_at": string,"version_id": string,"version_submitted_by": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   ComputedFields: never
                   Relationships: [
@@ -643,6 +643,18 @@ isOneToOne: false
     },{
       foreignKeyName: "reviews_assignee_id_fkey"
       columns: ["assignee_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_brand_approved_by_fkey"
+      columns: ["brand_approved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_final_signoff_by_fkey"
+      columns: ["final_signoff_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]

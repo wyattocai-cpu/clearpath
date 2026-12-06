@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
 import { Avatar, Badge, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
+import { FilterInput, useQueryContext } from "@/components/filter-input";
+import { matchesQuery, parseQuery } from "@/lib/filter-query";
 import {
   BOARD_STAGES,
   CHANNELS,
@@ -63,9 +65,13 @@ export function QueueView({ assets }: { assets: Asset[] }) {
   const [risk, setRisk] = useState<Risk | null>(null);
   const [sort, setSort] = useState<"due" | "age" | "name">("due");
   const [hidden, setHidden] = useState<Col[]>([]);
+  const [query, setQuery] = useState("");
+  const qctx = useQueryContext();
+  const parsed = useMemo(() => parseQuery(query), [query]);
 
   const filtered = useMemo(() => {
     let list = ACTIVE.filter((a) => {
+      if (!matchesQuery(a, parsed, qctx)) return false;
       if (tile && !TILES.find((t) => t.key === tile)!.test(a, currentUser.id)) return false;
       if (onlyMine && a.assigneeId !== currentUser.id) return false;
       if (product && a.product !== product) return false;
@@ -78,9 +84,10 @@ export function QueueView({ assets }: { assets: Asset[] }) {
       sort === "due" ? cmp(dueDay(a), dueDay(b)) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
     );
     return list;
-  }, [ACTIVE, tile, onlyMine, product, channel, stage, risk, sort, view, currentUser.id]);
+  }, [ACTIVE, parsed, qctx, tile, onlyMine, product, channel, stage, risk, sort, view, currentUser.id]);
 
   const clearAll = () => {
+    setQuery("");
     setTile(null);
     setOnlyMine(false);
     setProduct(null);
@@ -147,6 +154,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
             <LayoutGrid size={13} /> Board
           </button>
         </div>
+        <FilterInput value={query} onChange={setQuery} className="q-filter" placeholder="Filter: assignee:me risk:high submitter:dana…" label="Filter the queue" />
         <FilterChip label="Product" value={product} options={PRODUCTS.map((p) => p.key)} onChange={setProduct} />
         <FilterChip label="Channel" value={channel} options={[...CHANNELS]} onChange={setChannel} />
         {view === "table" && (

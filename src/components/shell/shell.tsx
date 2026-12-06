@@ -11,10 +11,10 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Search,
   ShieldCheck,
 } from "lucide-react";
 import { Avatar } from "@/components/kit";
+import { FilterInput } from "@/components/filter-input";
 import { useCurrentUser } from "@/components/user-context";
 import { signOut } from "@/lib/auth/actions";
 import { APP_NAME } from "@/lib/current-user";
@@ -139,19 +139,18 @@ function GlobalSearch() {
   const router = useRouter();
   const [q, setQ] = useState("");
   return (
-    <form
-      className="topbar-search input-search"
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const term = q.trim();
+    <FilterInput
+      className="topbar-search"
+      value={q}
+      onChange={setQ}
+      placeholder="Search assets, or approver:, submitter:, stage:…"
+      label="Search assets"
+      onSubmit={(term) => {
         // An asset code jumps straight to its workspace; anything else searches the Library.
         router.push(/^AST-\d+$/i.test(term) ? `/assets/${term.toUpperCase()}` : `/library?q=${encodeURIComponent(term)}`);
+        setQ("");
       }}
-    >
-      <Search size={14} />
-      <input className="input" placeholder="Search assets, IDs, people…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search assets" />
-    </form>
+    />
   );
 }
 

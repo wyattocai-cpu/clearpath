@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Download, LayoutGrid, List, Search, X } from "lucide-react";
+import { Download, LayoutGrid, List, X } from "lucide-react";
 import { Badge, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { FilterInput, useQueryContext } from "@/components/filter-input";
+import { matchesQuery, parseQuery } from "@/lib/filter-query";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import {
   AFFILIATES,
@@ -63,9 +65,10 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
       (cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value]).forEach((v) => p.append(key, v));
     });
 
+  const qctx = useQueryContext();
+  const parsed = useMemo(() => parseQuery(q), [q]);
   const match = (a: Asset, skip?: FilterKey) => {
-    const t = q.trim().toLowerCase();
-    if (t && !`${a.name} ${a.id} ${a.headline} ${a.product} ${a.channel}`.toLowerCase().includes(t)) return false;
+    if (!matchesQuery(a, parsed, qctx)) return false;
     if (skip !== "product" && selected.product.length && !selected.product.includes(a.product)) return false;
     if (skip !== "channel" && selected.channel.length && !selected.channel.includes(a.channel)) return false;
     if (skip !== "status" && selected.status.length && !selected.status.includes(libraryStatus(a.stage))) return false;
@@ -79,7 +82,7 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
     const list = ASSETS.filter((a) => match(a));
     return [...list].sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : updatedISO(b).localeCompare(updatedISO(a))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ASSETS, params, q, sort]);
+  }, [ASSETS, params, parsed, qctx, sort]);
 
   const activeCount = selected.product.length + selected.channel.length + selected.status.length + selected.affiliate.length + (from ? 1 : 0) + (to ? 1 : 0);
 
@@ -136,10 +139,12 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
         </aside>
 
         <section className="lib-results">
-          <form className="input-search" role="search" onSubmit={(e) => e.preventDefault()}>
-            <Search size={14} />
-            <input className="input lib-search" placeholder="Search by name, ID, copy or disclosure text…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the library" />
-          </form>
+          <FilterInput
+            value={q}
+            onChange={setQ}
+            inputClassName="lib-search"
+            placeholder="Search by name or ID, or filter: approver:brennan submitter:me stage:published…"
+          />
           <div className="lib-bar">
             <span className="tnum">
               {results.length} result{results.length === 1 ? "" : "s"}

@@ -174,6 +174,10 @@ export type Asset = {
   versionId?: string;
   dueISO?: string | null;
   updatedAt?: string;
+  /** Who submitted the current version, gave final sign-off, and brand approval. */
+  submittedBy?: string | null;
+  approvedBy?: string | null;
+  brandApprovedBy?: string | null;
 };
 
 export const ASSETS: Asset[] = [

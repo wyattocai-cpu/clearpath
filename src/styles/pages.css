@@ -939,3 +939,51 @@
     transition: opacity 0.2s;
   }
 }
+
+@layer components {
+  /* ---- Jira-style filter input ---- */
+  .filter-suggest {
+    position: absolute;
+    z-index: 45;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: max(100%, 280px);
+    max-height: 320px;
+    overflow-y: auto;
+    padding: var(--space-1);
+    list-style: none;
+    background: var(--surface);
+    border: var(--border-width) solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-overlay);
+  }
+  .filter-suggest li[role="option"] {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 6px var(--space-2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .filter-suggest li[aria-selected="true"] {
+    background: var(--surface-sunken, color-mix(in srgb, var(--ink) 5%, var(--surface)));
+  }
+  .filter-suggest li span {
+    margin-left: auto;
+  }
+  .filter-suggest-foot {
+    padding: 6px var(--space-2) 2px;
+    border-top: var(--border-width) solid var(--line);
+    margin-top: var(--space-1);
+  }
+  .filter-unknown {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 30px;
+    color: var(--status-warn, var(--status-fail));
+    white-space: nowrap;
+  }
+  .q-filter {
+    width: min(340px, 100%);
+  }
+}

@@ -119,5 +119,8 @@ export function assetFromRow(r: QueueRow, affiliateName: Map<string, string>, no
     dbId: r.id!,
     reviewId: r.review_id!,
     versionId: r.version_id!,
+    submittedBy: r.version_submitted_by,
+    approvedBy: r.final_signoff_by,
+    brandApprovedBy: r.brand_approved_by,
   };
 }
