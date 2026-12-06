@@ -981,7 +981,7 @@
     width: auto;
     height: 20px;
     padding: 0 22px 0 8px;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius);
     font-size: var(--size-small);
     font-weight: var(--weight-strong);
     background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
@@ -1514,29 +1514,21 @@
 
 @layer components {
   /* ---- Due date tag ---- */
+  /* Plain text, coloured only when overdue or close (the Age column's pattern). */
   .due-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 20px;
-    padding: 0 7px;
-    border-radius: var(--radius-pill);
-    border: var(--border-width) solid var(--line);
-    background: var(--surface);
-    color: var(--ink-muted);
-    font-size: var(--size-small);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
   .due-tag.warn {
     color: var(--status-warn);
-    border-color: color-mix(in srgb, var(--status-warn) 35%, var(--surface));
-    background: color-mix(in srgb, var(--status-warn) 8%, var(--surface));
   }
   .due-tag.fail {
     color: var(--status-fail);
-    border-color: color-mix(in srgb, var(--status-fail) 35%, var(--surface));
-    background: color-mix(in srgb, var(--status-fail) 7%, var(--surface));
+    font-weight: var(--weight-strong);
+  }
+  /* Risk: plain text; only High stands out. */
+  .risk-text.high {
+    color: var(--status-fail);
     font-weight: var(--weight-strong);
   }
 }
@@ -1940,5 +1932,22 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+  }
+}
+
+@layer components {
+  /* Profile permissions: check for allowed, muted dash for not. */
+  .perm-state {
+    display: inline-flex;
+    align-items: center;
+  }
+  .perm-state.on {
+    color: var(--status-pass);
+  }
+  .perm-state.own {
+    color: var(--accent);
+  }
+  .perm-state.off {
+    color: var(--ink-muted);
   }
 }

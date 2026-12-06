@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Check, LogOut, Minus } from "lucide-react";
 import { Avatar, Pill } from "@/components/kit";
 import { getSessionUser } from "@/lib/auth/session";
 import { signOut } from "@/lib/auth/actions";
@@ -11,11 +11,7 @@ import { BOARD_STAGES, PERM_GROUPS, ROLES, type PermState, roleName } from "@/li
 
 export const metadata: Metadata = { title: "Profile · Clearpath" };
 
-const STATE: Record<PermState, { label: string; tone: "pass" | "accent" | "plain" }> = {
-  on: { label: "Allowed", tone: "pass" },
-  own: { label: "Own / assigned only", tone: "accent" },
-  off: { label: "Not allowed", tone: "plain" },
-};
+const STATE: Record<PermState, string> = { on: "Allowed", own: "Own or assigned only", off: "Not allowed" };
 
 export default async function ProfilePage() {
   const user = await getSessionUser();
@@ -100,7 +96,15 @@ export default async function ProfilePage() {
                   <li key={p.key} className={user.perms[p.key] && user.perms[p.key] !== "off" ? "" : "muted"}>
                     <span>{p.name}</span>
                     <code className="muted small">{p.key}</code>
-                    <Pill tone={st.tone}>{st.label}</Pill>
+                    <span className={`perm-state ${user.perms[p.key] ?? "off"}`} title={st}>
+                      {user.perms[p.key] === "on" ? (
+                        <Check size={15} strokeWidth={2.5} aria-label={st} />
+                      ) : user.perms[p.key] === "own" ? (
+                        <span className="small">Own only</span>
+                      ) : (
+                        <Minus size={15} aria-label={st} />
+                      )}
+                    </span>
                   </li>
                 );
               })}

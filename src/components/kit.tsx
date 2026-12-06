@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, CalendarClock } from "lucide-react";
+import { BellRing } from "lucide-react";
 import { useState } from "react";
 import { daysUntil, dueRelative, dueTone } from "@/lib/due";
 import { fmtDue } from "@/lib/data/map";
@@ -13,7 +13,6 @@ import {
   type Risk,
   type Stage,
   initials,
-  riskTone,
   stageLabel,
   stageTone,
 } from "@/lib/domain";
@@ -26,8 +25,9 @@ export function StagePill({ stage }: { stage: Stage }) {
   return <Pill tone={stageTone(stage)}>{stageLabel(stage)}</Pill>;
 }
 
+/** Risk as plain text; only High stands out. */
 export function RiskPill({ risk }: { risk: Risk }) {
-  return <Pill tone={riskTone(risk)}>{risk}</Pill>;
+  return <span className={`risk-text ${risk === "High" ? "high" : ""}`}>{risk}</span>;
 }
 
 export function Badge({ children }: { children: ReactNode }) {
@@ -183,9 +183,9 @@ export function DueTag({ iso, compact = false }: { iso?: string | null; compact?
   const days = daysUntil(iso, now);
   const date = new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   return (
+    // Plain text, coloured only when overdue or close (like the Age column).
     <span className={`due-tag ${dueTone(days)}`} title={`Due ${fmtDue(iso)} (${dueRelative(days)})`}>
-      <CalendarClock size={11} aria-hidden />
-      {compact ? date : `Due ${fmtDue(iso)} · ${dueRelative(days)}`}
+      {compact ? date : `Due ${fmtDue(iso)}, ${dueRelative(days)}`}
     </span>
   );
 }

@@ -126,28 +126,22 @@
     box-shadow: var(--shadow-card);
   }
 
-  /* ---- Status pill ---- */
+  /* ---- Status: plain text with a small square in the status colour (no border, no fill) ---- */
   .pill {
     --c: var(--ink-muted);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    height: 20px;
-    padding: 0 8px;
-    border-radius: var(--radius-pill);
-    font-size: var(--size-small);
-    font-weight: var(--weight-strong);
+    gap: 6px;
     white-space: nowrap;
-    color: var(--c);
-    background: color-mix(in srgb, var(--c) var(--tint-status), var(--surface));
-    border: var(--border-width) solid color-mix(in srgb, var(--c) var(--tint-border), var(--surface));
+    color: var(--ink);
   }
   .pill::before {
     content: "";
+    flex: none;
     width: 6px;
     height: 6px;
-    border-radius: var(--radius-pill);
-    background: currentColor;
+    border-radius: 1px;
+    background: var(--c);
   }
   .pill.pass { --c: var(--status-pass); }
   .pill.fail { --c: var(--status-fail); }
@@ -156,15 +150,10 @@
   .pill.accent { --c: var(--accent); }
   .pill.plain { --c: var(--ink-muted); }
 
-  /* ---- Badge ---- */
+  /* ---- Badge (version numbers): plain muted mono text ---- */
   .badge {
     display: inline-flex;
     align-items: center;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: var(--radius-sm);
-    border: var(--border-width) solid var(--line);
-    background: var(--surface);
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: var(--size-small);
