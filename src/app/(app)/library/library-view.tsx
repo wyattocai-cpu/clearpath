@@ -184,7 +184,9 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
             <div className="lib-grid">
               {results.map((a) => (
                 <button key={a.id} type="button" className={`card flush lib-card ${openId === a.id ? "selected" : ""}`} onClick={() => openDrawer(a)}>
-                  <Thumb asset={a} className="lib-thumb" />
+                  <span className="lib-card-media">
+                    <Thumb asset={a} className="lib-thumb" />
+                  </span>
                   <div className="lib-card-body">
                     <div className="strong lib-card-title">{a.name}</div>
                     <div className="row">

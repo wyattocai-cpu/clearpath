@@ -48,10 +48,114 @@ export function Person({ userId, fallback = "Unassigned" }: { userId: string | n
   );
 }
 
+/** A small drawn preview of the asset, laid out by channel (stands in until real renders are stored). */
 export function Thumb({ asset, className = "", style }: { asset: Asset; className?: string; style?: React.CSSProperties }) {
+  const cta = asset.product === "Mortgage prequal" ? "Check options" : asset.product === "Personal loan" ? "Check rate" : "Apply now";
+  const line = (w: number, key?: number) => <span key={key} className="pv-line" style={{ width: `${w}%` }} />;
+  const head = <span className="pv-h">{asset.headline}</span>;
+  let body: React.ReactNode;
+  switch (asset.channel) {
+    case "Display":
+      body = (
+        <span className="pv pv-display">
+          <span className="pv-banner">
+            <span className="pv-brand" />
+            {head}
+            <span className="pv-cta">{cta}</span>
+          </span>
+          {line(70)}
+          {line(55)}
+        </span>
+      );
+      break;
+    case "Social":
+      body = (
+        <span className="pv pv-social">
+          <span className="pv-row">
+            <span className="pv-avatar" />
+            {line(30)}
+          </span>
+          <span className="pv-img">{head}</span>
+          {line(85)}
+          {line(60)}
+        </span>
+      );
+      break;
+    case "Web":
+    case "Affiliate page":
+      body = (
+        <span className="pv pv-web">
+          <span className="pv-chrome">
+            <i />
+            <i />
+            <i />
+            {asset.affiliate && <span className="pv-tag">{asset.affiliate}</span>}
+          </span>
+          <span className="pv-hero">
+            {head}
+            <span className="pv-cta">{cta}</span>
+          </span>
+          <span className="pv-cols">
+            <span />
+            <span />
+            <span />
+          </span>
+        </span>
+      );
+      break;
+    case "SMS":
+      body = (
+        <span className="pv pv-sms">
+          <span className="pv-bubble">
+            {head}
+            {line(90)}
+            {line(65)}
+          </span>
+          <span className="pv-bubble me">{line(80)}</span>
+        </span>
+      );
+      break;
+    case "Direct mail":
+      body = (
+        <span className="pv pv-mail">
+          <span className="pv-stamp" />
+          {head}
+          {line(60)}
+          {line(45)}
+          <span className="pv-address">
+            {line(70)}
+            {line(55)}
+          </span>
+        </span>
+      );
+      break;
+    case "Video":
+      body = (
+        <span className="pv pv-video">
+          <span className="pv-frame">
+            <span className="pv-play" />
+          </span>
+          {head}
+        </span>
+      );
+      break;
+    default: // Email
+      body = (
+        <span className="pv pv-email">
+          <span className="pv-brand" />
+          {head}
+          <span className="pv-cta">{cta}</span>
+          {[92, 84, 88, 50].map((w, i) => line(w, i))}
+          <span className="pv-foot">
+            {line(100)}
+            {line(70)}
+          </span>
+        </span>
+      );
+  }
   return (
-    <span className={`thumb${asset.dark ? " dark" : ""} ${className}`} style={style} aria-hidden>
-      {asset.headline}
+    <span className={`thumb ${className}`} style={style} aria-hidden data-channel={asset.channel}>
+      {body}
     </span>
   );
 }
