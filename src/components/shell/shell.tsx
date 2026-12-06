@@ -15,24 +15,24 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Avatar } from "@/components/kit";
-import { APP_NAME, currentUser as me } from "@/lib/current-user";
-import { ASSETS, NOTIFICATIONS, getAsset, roleName } from "@/lib/mock-data";
+import { useCurrentUser } from "@/components/user-context";
+import { signOut } from "@/lib/auth/actions";
+import { APP_NAME } from "@/lib/current-user";
+import { NOTIFICATIONS, getAsset, roleName } from "@/lib/mock-data";
 import { useStored } from "@/lib/use-stored";
 
-const myRole = me.role;
-const needsMyReview = ASSETS.filter((a) => a.assigneeId === me.id && ["triage", "checklist", "principal"].includes(a.stage)).length;
-
-type NavItem = { href: string; label: string; icon: ReactNode; count?: number; match: (p: string) => boolean; perm?: string };
+type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
 
 const NAV: NavItem[] = [
-  { href: "/", label: "Queue", icon: <ListChecks size={16} />, count: needsMyReview, match: (p) => p === "/" || p.startsWith("/assets") },
+  { href: "/", label: "Queue", icon: <ListChecks size={16} />, match: (p) => p === "/" || p.startsWith("/assets") },
   { href: "/submit", label: "New submission", icon: <Plus size={16} />, match: (p) => p === "/submit" },
   { href: "/library", label: "Library", icon: <LibraryBig size={16} />, match: (p) => p.startsWith("/library") },
   // Spec: admin only. Shown to every role during the wireframe pass so all pages are reachable.
   { href: "/admin/permissions", label: "Permissions", icon: <ShieldCheck size={16} />, match: (p) => p.startsWith("/admin") },
 ];
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, queueCount }: { children: ReactNode; queueCount?: number }) {
+  const me = useCurrentUser();
   const pathname = usePathname();
   const isWorkspace = pathname.startsWith("/assets/");
   const [pref, setPref] = useStored<"collapsed" | "expanded">(
@@ -59,7 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               {item.icon}
               <span className="hide-collapsed">{item.label}</span>
-              {item.count ? <span className="count small hide-collapsed">{item.count}</span> : null}
+              {item.href === "/" && queueCount ? <span className="count small hide-collapsed">{queueCount}</span> : null}
             </Link>
           ))}
         </nav>
@@ -78,11 +78,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <Avatar name={me.name} lg />
           <div className="hide-collapsed" style={{ minWidth: 0, flex: 1 }}>
             <div className="strong">{me.name}</div>
-            <div className="role">{roleName(myRole)}</div>
+            <div className="role">{roleName(me.role)}</div>
           </div>
-          <Link href="/login" className="sidebar-toggle hide-collapsed" aria-label="Sign out" title="Sign out" style={{ padding: "0 6px" }}>
-            <LogOut size={14} />
-          </Link>
+          <form action={signOut} className="hide-collapsed">
+            <button type="submit" className="sidebar-toggle" aria-label="Sign out" title="Sign out" style={{ padding: "0 6px" }}>
+              <LogOut size={14} />
+            </button>
+          </form>
         </div>
       </aside>
 

@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Download, LayoutGrid, List, Search, X } from "lucide-react";
 import { Badge, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
-import { currentUser } from "@/lib/current-user";
+import { useCurrentUser } from "@/components/user-context";
 import {
   AFFILIATES,
   ASSETS,
@@ -246,6 +246,7 @@ export function LibraryView() {
 }
 
 function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
+  const currentUser = useCurrentUser();
   const [tab, setTab] = useState<"details" | "versions" | "audit">("details");
   const [exported, setExported] = useState(false);
   useEffect(() => {

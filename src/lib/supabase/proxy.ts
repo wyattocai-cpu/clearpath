@@ -33,8 +33,33 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Don't put code between client creation and this call: it triggers the
-  // token refresh. Route protection (redirect to /login) goes here once auth exists.
-  await supabase.auth.getClaims();
+  // token refresh.
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = !!data?.claims;
+
+  // Every route but /login requires a session.
+  const { pathname, search } = request.nextUrl;
+  const isPublic = pathname === "/login";
+
+  if (!signedIn && !isPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
+    return redirectWithCookies(url, response);
+  }
+  if (signedIn && isPublic) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    url.search = "";
+    return redirectWithCookies(url, response);
+  }
 
   return response;
+}
+
+/** Redirect, keeping any auth cookies the refresh just set. */
+function redirectWithCookies(url: URL, from: NextResponse) {
+  const res = NextResponse.redirect(url);
+  from.cookies.getAll().forEach((c) => res.cookies.set(c));
+  return res;
 }

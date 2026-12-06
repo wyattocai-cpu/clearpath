@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
 import { Avatar, Badge, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
-import { currentUser } from "@/lib/current-user";
+import { useCurrentUser } from "@/components/user-context";
 import {
   ASSETS,
   BOARD_STAGES,
@@ -23,8 +23,8 @@ import { useStored } from "@/lib/use-stored";
 
 type TileKey = "mine" | "revision" | "escalated" | "stuck" | "promos";
 
-const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => string; test: (a: Asset) => boolean }[] = [
-  { key: "mine", label: "Needs my review", test: (a) => a.assigneeId === currentUser.id && ["triage", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 12).length} due this week` },
+const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => string; test: (a: Asset, me: string) => boolean }[] = [
+  { key: "mine", label: "Needs my review", test: (a, me) => a.assigneeId === me && ["triage", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 12).length} due this week` },
   { key: "revision", label: "In revision", test: (a) => a.stage === "revisions", sub: () => "Waiting on submitters" },
   { key: "escalated", label: "Escalated", tone: "escalated", test: (a) => a.stage === "escalation", sub: () => "With Legal" },
   { key: "stuck", label: "Stuck > 3 days", tone: "warn", test: isStuck, sub: (l) => (l.length ? `Oldest ${Math.max(...l.map((a) => Math.round(a.ageHours / 24)))} days` : "None") },
@@ -51,6 +51,7 @@ function dueDay(a: Asset): number {
 const ACTIVE = ASSETS.filter((a) => BOARD_STAGES.includes(a.stage) || a.promoExpiring);
 
 export function QueueView() {
+  const currentUser = useCurrentUser();
   const router = useRouter();
   const [view, setView] = useStored<"table" | "board">("cp.queue.view", "table");
   const [tile, setTile] = useState<TileKey | null>(null);
@@ -64,7 +65,7 @@ export function QueueView() {
 
   const filtered = useMemo(() => {
     let list = ACTIVE.filter((a) => {
-      if (tile && !TILES.find((t) => t.key === tile)!.test(a)) return false;
+      if (tile && !TILES.find((t) => t.key === tile)!.test(a, currentUser.id)) return false;
       if (onlyMine && a.assigneeId !== currentUser.id) return false;
       if (product && a.product !== product) return false;
       if (channel && a.channel !== channel) return false;
@@ -76,7 +77,7 @@ export function QueueView() {
       sort === "due" ? dueDay(a) - dueDay(b) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
     );
     return list;
-  }, [tile, onlyMine, product, channel, stage, risk, sort, view]);
+  }, [tile, onlyMine, product, channel, stage, risk, sort, view, currentUser.id]);
 
   const clearAll = () => {
     setTile(null);
@@ -103,7 +104,7 @@ export function QueueView() {
       {view === "table" ? (
         <div className="q-tiles">
           {TILES.map((t) => {
-            const list = ACTIVE.filter(t.test);
+            const list = ACTIVE.filter((a) => t.test(a, currentUser.id));
             return (
               <button
                 key={t.key}
@@ -130,7 +131,7 @@ export function QueueView() {
               onClick={() => setTile(tile === t.key ? null : t.key)}
             >
               <span>{t.label}</span>
-              <span className="strong tnum">{ACTIVE.filter(t.test).length}</span>
+              <span className="strong tnum">{ACTIVE.filter((a) => t.test(a, currentUser.id)).length}</span>
             </button>
           ))}
         </div>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Download, Info, Lock, Minus, Plus, Upload } from "lucide-react";
 import { Avatar, Badge, Person, Pill, RiskPill, StagePill } from "@/components/kit";
-import { currentUser } from "@/lib/current-user";
+import { useCurrentUser } from "@/components/user-context";
 import {
   type Asset,
   type CheckResult,
@@ -27,6 +27,7 @@ type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
 
 export function Workspace({ asset }: { asset: Asset }) {
+  const currentUser = useCurrentUser();
   const [stage, setStage] = useState<Stage>(asset.stage);
   const [assigneeId, setAssigneeId] = useState(asset.assigneeId);
   const [results, setResults] = useState<Record<string, CheckResult>>(() => initialResults(asset));
@@ -485,6 +486,7 @@ function CommentsTab({
   activePin: number | null;
   setActivePin: (p: number | null) => void;
 }) {
+  const currentUser = useCurrentUser();
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
   const [draft, setDraft] = useState("");
   const list = comments.filter((c) => (filter === "all" ? true : filter === "open" ? !c.resolved : c.resolved));
