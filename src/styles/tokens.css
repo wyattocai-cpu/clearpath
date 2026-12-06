@@ -56,23 +56,27 @@
     --perm-cell-size: 24px;
 
     /* == type == */
-    --font-display: var(--font-hanken), "Hanken Grotesk", sans-serif;
-    --font-body: var(--font-instrument), "Instrument Sans", sans-serif;
-    --font-body-axes: "wdth" 92;
+    /* One family: IBM Plex Sans, with Plex Mono for codes and numbers. */
+    --font-display: var(--font-plex-sans), "IBM Plex Sans", system-ui, sans-serif;
+    --font-body: var(--font-plex-sans), "IBM Plex Sans", system-ui, sans-serif;
+    --font-body-axes: normal;
     --font-mono: var(--font-plex-mono), "IBM Plex Mono", monospace;
     --weight-body: 400;
     --weight-strong: 600;
     --weight-display: 600;
-    --tracking-display: -0.015em;
+    --tracking-display: -0.005em;
     --tracking-label: 0.08em;
 
-    --size-body: 12px;
-    --leading-body: 1.35;
-    --size-small: 11px;
-    --size-label: 10px;
-    --size-h3: 14px;
-    --size-h2: 16px;
-    --size-h1: 21px;
+    --size-body: 14px;
+    --leading-body: 1.45;
+    --size-small: 12px;
+    /* Form field labels: sentence case, ink colour. */
+    --size-field-label: 13px;
+    /* Overlines (table headers only): the one uppercase style left. */
+    --size-label: 11px;
+    --size-h3: 15px;
+    --size-h2: 17px;
+    --size-h1: 22px;
     --size-stat: 24px;
     --leading-tight: 1.15;
 
@@ -109,9 +113,11 @@
     --radius: 6px;
     --radius-lg: 8px;
     --radius-pill: 999px;
+    /* The one tag shape: small corners, no capsule. */
+    --radius-tag: 3px;
     --border-width: 1px;
-    --shadow-card: 0 1px 2px color-mix(in srgb, var(--palette-graphite) 6%, transparent),
-      0 1px 3px color-mix(in srgb, var(--palette-graphite) 4%, transparent);
+    /* Cards are border-only; shadows are kept for things that float (menus, drawers, dialogs). */
+    --shadow-card: none;
     --shadow-overlay: 0 2px 6px color-mix(in srgb, var(--palette-graphite) 6%, transparent),
       0 12px 32px color-mix(in srgb, var(--palette-graphite) 16%, transparent);
 

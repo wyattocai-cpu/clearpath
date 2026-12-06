@@ -352,25 +352,12 @@
     font-weight: var(--weight-strong);
     background: color-mix(in srgb, var(--chrome-ink) 14%, transparent);
   }
-  .nav-link[aria-current="page"]::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 2px;
-    border-radius: 2px;
-    background: currentColor;
-  }
   .sidebar-user {
     border-top: var(--border-width) solid color-mix(in srgb, var(--chrome-ink) 14%, transparent);
   }
   .sidebar-user .role {
     color: color-mix(in srgb, var(--chrome-ink) 70%, transparent);
-    font-size: var(--size-label);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-    font-weight: var(--weight-strong);
+    font-size: var(--size-small);
   }
   .shell-sidebar .avatar {
     background: color-mix(in srgb, var(--chrome-ink) 16%, transparent);
