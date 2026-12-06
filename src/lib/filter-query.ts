@@ -51,7 +51,7 @@ export type Term = { field: Field; values: string[]; negate: boolean };
 export type ParsedQuery = { terms: Term[]; text: string[]; unknown: string[] };
 
 /** Split on whitespace, keeping quoted runs together. */
-function tokenize(q: string): string[] {
+export function tokenize(q: string): string[] {
   return q.match(/-?[\w.]+:(?:"[^"]*"?|[^\s]*)|"[^"]*"?|\S+/g) ?? [];
 }
 
@@ -92,6 +92,42 @@ export function matchesQuery(a: Asset, q: ParsedQuery, ctx: QueryContext): boole
   if (!q.text.length) return true;
   const hay = `${a.name} ${a.id} ${a.headline} ${a.product} ${a.channel} ${a.affiliate ?? ""}`.toLowerCase();
   return q.text.every((w) => hay.includes(w));
+}
+
+/* ---------------- Chips ---------------- */
+
+export type Chip = { raw: string; label: string; value: string; negate: boolean };
+
+/**
+ * Split a query into finished field terms (shown as chips) and the text still being typed.
+ * A term is finished once something follows it; unknown fields stay as text.
+ */
+export function splitChips(q: string): { chips: Chip[]; text: string } {
+  const toks = tokenize(q);
+  const trailing = /\s$/.test(q);
+  const chips: Chip[] = [];
+  const text: string[] = [];
+  toks.forEach((tok, i) => {
+    const last = i === toks.length - 1;
+    const m = tok.match(/^(-?)([\w.]+):(.+)$/);
+    const field = m && FIELD_BY_NAME.get(m[2].toLowerCase());
+    const closed = !/^"[^"]*$/.test(m?.[3] ?? ""); // an open quote is still being typed
+    const quotedDone = /^"[^"]*"$/.test(m?.[3] ?? ""); // a closed quote can't still be growing
+    if (m && field && closed && (!last || trailing || quotedDone)) {
+      const values = unquote(m[3]).split(",").map((v) => unquote(v.trim())).filter(Boolean);
+      chips.push({ raw: tok, label: field.key, value: values.join(", "), negate: m[1] === "-" });
+    } else {
+      text.push(tok);
+    }
+  });
+  // Keep a trailing space the user typed after free text, so the next word can start.
+  const lastIsText = toks.length > 0 && text[text.length - 1] === toks[toks.length - 1];
+  return { chips, text: text.join(" ") + (trailing && lastIsText ? " " : "") };
+}
+
+/** Rebuild the query string from chips and the typed text. */
+export function joinChips(chips: Chip[], text: string): string {
+  return chips.map((c) => `${c.raw} `).join("") + text;
 }
 
 /* ---------------- Suggestions ---------------- */

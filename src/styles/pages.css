@@ -1087,3 +1087,76 @@
     }
   }
 }
+
+@layer components {
+  /* ---- Filter chips inside the search box ---- */
+  .input-search .filter-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 30px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    cursor: text;
+  }
+  .filter-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  .filter-box-input {
+    flex: 1;
+    min-width: 80px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+  }
+  .filter-box-input::placeholder {
+    color: var(--ink-muted);
+  }
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: 5px;
+    height: 22px;
+    padding: 0 3px 0 8px;
+    border-radius: var(--radius-pill);
+    border: var(--border-width) solid color-mix(in srgb, var(--accent) var(--tint-border), var(--surface));
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    font-size: var(--size-small);
+    white-space: nowrap;
+  }
+  .filter-chip-key {
+    color: var(--ink-muted);
+    text-transform: capitalize;
+  }
+  .filter-chip-val {
+    color: var(--accent);
+    font-weight: var(--weight-strong);
+  }
+  .filter-chip.neg .filter-chip-val {
+    text-decoration: line-through;
+  }
+  .filter-chip button {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    color: var(--ink-muted);
+  }
+  .filter-chip button:hover {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--ink);
+  }
+}
+@layer components {
+  .input-search .filter-chip svg {
+    position: static;
+    transform: none;
+    pointer-events: none;
+  }
+}
