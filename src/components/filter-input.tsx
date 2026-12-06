@@ -162,7 +162,7 @@ export function FilterInput({
             </li>
           ))}
           <li className="filter-suggest-foot small muted" role="presentation">
-            Tab to complete · <code>-field:</code> excludes · commas mean “or”
+            Tab to complete · <code>-field:</code> excludes · commas mean “or” · <code>*</code> and <code>?</code> are wildcards
           </li>
         </ul>
       )}
