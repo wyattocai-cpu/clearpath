@@ -27,6 +27,15 @@
   .btn.primary:hover {
     background: color-mix(in srgb, var(--accent) 88%, var(--ink));
   }
+  /* A toggle button that's on (e.g. the comment tool) fills like a primary button. */
+  .btn[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn[aria-pressed="true"]:hover {
+    background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  }
   .btn.danger {
     color: var(--status-fail);
     border-color: color-mix(in srgb, var(--status-fail) var(--tint-border), var(--surface));
