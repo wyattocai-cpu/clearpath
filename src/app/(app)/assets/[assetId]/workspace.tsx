@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, BellRing, Check, CheckCheck, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
+import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, RiskPill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
@@ -231,7 +231,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                 ))}
               </select>
             ) : (
-              <Pill tone={riskTone(asset.risk)}>{asset.risk}</Pill>
+              <RiskPill risk={asset.risk} />
             )}
             {review.brandApprovedBy && <Pill tone="pass">Brand approved</Pill>}
             {!closed && <DueTag iso={asset.dueISO} />}
