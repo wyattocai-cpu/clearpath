@@ -207,14 +207,14 @@ isOneToOne: false
                   ]
                 },"checklist_template_items": {
                   Row: {
-                    "active": boolean,"automation": Database["public"]['Enums']["check_automation"],"code": string,"guidance": string,"id": string,"is_blocker": boolean,"sort_order": number,"template_id": string,"title": string
+                    "active": boolean,"code": string,"guidance": string,"id": string,"sort_order": number,"template_id": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"automation"?: Database["public"]['Enums']["check_automation"],"code": string,"guidance": string,"id"?: string,"is_blocker"?: boolean,"sort_order"?: number,"template_id": string,"title": string
+                    "active"?: boolean,"code": string,"guidance": string,"id"?: string,"sort_order"?: number,"template_id": string,"title": string
                   }
                   Update: {
-                    "active"?: boolean,"automation"?: Database["public"]['Enums']["check_automation"],"code"?: string,"guidance"?: string,"id"?: string,"is_blocker"?: boolean,"sort_order"?: number,"template_id"?: string,"title"?: string
+                    "active"?: boolean,"code"?: string,"guidance"?: string,"id"?: string,"sort_order"?: number,"template_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -493,14 +493,14 @@ isOneToOne: false
                   ]
                 },"review_checklist_items": {
                   Row: {
-                    "ai_finding": string | null,"ai_override": string | null,"ai_verdict": Database["public"]['Enums']["ai_verdict"] | null,"automation": Database["public"]['Enums']["check_automation"],"code": string,"completed_at": string | null,"completed_by": string | null,"guidance": string,"id": string,"is_blocker": boolean,"note": string | null,"regulation": string,"result": Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
+                    "ai_finding": string | null,"ai_override": string | null,"ai_verdict": Database["public"]['Enums']["ai_verdict"] | null,"code": string,"completed_at": string | null,"completed_by": string | null,"guidance": string,"id": string,"note": string | null,"regulation": string,"result": Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"automation": Database["public"]['Enums']["check_automation"],"code": string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance": string,"id"?: string,"is_blocker": boolean,"note"?: string | null,"regulation": string,"result"?: Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
+                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"code": string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance": string,"id"?: string,"note"?: string | null,"regulation": string,"result"?: Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
                   }
                   Update: {
-                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"automation"?: Database["public"]['Enums']["check_automation"],"code"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance"?: string,"id"?: string,"is_blocker"?: boolean,"note"?: string | null,"regulation"?: string,"result"?: Database["public"]['Enums']["check_result"],"review_id"?: string,"sort_order"?: number,"template_item_id"?: string,"title"?: string
+                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"code"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance"?: string,"id"?: string,"note"?: string | null,"regulation"?: string,"result"?: Database["public"]['Enums']["check_result"],"review_id"?: string,"sort_order"?: number,"template_item_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -812,7 +812,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","pitfall_status": "pending"|"active"|"rejected"|"retired","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
+            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","pitfall_status": "pending"|"active"|"rejected"|"retired","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -932,7 +932,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"pitfall_status": ["pending", "active", "rejected", "retired"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
+            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"pitfall_status": ["pending", "active", "rejected", "retired"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
           }
         }
 } as const

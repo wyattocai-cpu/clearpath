@@ -56,7 +56,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const items = checklist.flatMap((g) => g.items);
   const passed = items.filter((i) => i.result === "pass" || i.result === "na").length;
   const failed = items.filter((i) => i.result === "fail").length;
-  const openBlockers = items.filter((i) => i.blocker && i.result !== "pass").length;
+  const unchecked = items.filter((i) => i.result === "pending").length;
   const openComments = comments.filter((c) => !c.resolved).length;
   // Submitters see what to fix first: failing checks pulled into their own group at the top.
   const checklistGroups =
@@ -129,7 +129,8 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const move = (m: Move, success: string, reason?: string) => run(() => moveReview(review.id, m, { reason }), success);
 
   const blockedReason =
-    openBlockers > 0 ? `${openBlockers} blocker${openBlockers > 1 ? "s" : ""} still open` : failed > 0 ? `${failed} item${failed > 1 ? "s" : ""} failing` : undefined;
+    // Mirrors the database: every item answered (pass or n/a), none failing.
+    failed > 0 ? `${failed} item${failed > 1 ? "s" : ""} failing` : unchecked > 0 ? `${unchecked} item${unchecked > 1 ? "s" : ""} not checked yet` : undefined;
 
   /* ---- header actions for this stage and user ---- */
   const actions: React.ReactNode[] = [];
@@ -485,7 +486,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                       {passed} of {items.length}
                     </span>
                     <span className="muted">
-                      · {openBlockers} blocker{openBlockers === 1 ? "" : "s"} open · {failed} failing
+                      · {unchecked} to check · {failed} failing
                     </span>
                   </div>
                   <div className="progress" aria-hidden>
@@ -748,8 +749,6 @@ function CheckRow({
         <div className="title-row">
           <span className="title">{item.title}</span>
           <span className="code">{item.code}</span>
-          {item.blocker && <span className="tag blocker">Blocker</span>}
-          {item.auto && <span className="tag">Auto-checked</span>}
         </div>
         <p className="guidance">{item.guidance}</p>
         {item.ai && (

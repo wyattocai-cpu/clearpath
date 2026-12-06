@@ -11,7 +11,7 @@ type DbChannel = Database["public"]["Enums"]["channel"];
 
 const PITFALLS_PER_ITEM = 5;
 
-export type PrecheckItem = PrecheckResult & { title: string; isBlocker: boolean };
+export type PrecheckItem = PrecheckResult & { title: string };
 export type PrecheckOutcome =
   | { ok: true; precheckId: string | null; status: "done"; results: PrecheckItem[]; disclosures: { kindId: string; text: string; placement: string }[] }
   | { ok: true; precheckId: string | null; status: "skipped" | "error"; reason: string }
@@ -91,7 +91,7 @@ export async function runAiPrecheck(input: {
   const [{ data: templates }, { data: kinds }] = await Promise.all([
     supabase
       .from("checklist_templates")
-      .select("regulation, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(id, code, title, guidance, is_blocker, active, sort_order)")
+      .select("regulation, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(id, code, title, guidance, active, sort_order)")
       .eq("active", true)
       .order("sort_order"),
     supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
@@ -127,7 +127,6 @@ export async function runAiPrecheck(input: {
     regulation: i.regulation,
     title: i.title,
     guidance: i.guidance,
-    isBlocker: i.is_blocker,
     pitfalls: pitfallsFor(i.id),
   }));
 
@@ -163,7 +162,7 @@ export async function runAiPrecheck(input: {
     ok: true,
     status: "done",
     precheckId,
-    results: results.map((r) => ({ ...r, title: meta.get(r.code)!.title, isBlocker: meta.get(r.code)!.isBlocker })),
+    results: results.map((r) => ({ ...r, title: meta.get(r.code)!.title })),
     disclosures: out.disclosures.flatMap((d) => {
       const kindId = kindByName.get(d.name.toLowerCase());
       return kindId ? [{ kindId, text: d.text, placement: d.placement }] : [];

@@ -16,7 +16,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
     supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
     supabase
       .from("checklist_templates")
-      .select("regulation, name, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(code, title, is_blocker, active, sort_order)")
+      .select("regulation, name, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(code, title, active, sort_order)")
       .eq("active", true)
       .order("sort_order"),
     user ? supabase.from("profiles").select("affiliate_id").eq("id", user.id).single() : Promise.resolve({ data: null }),

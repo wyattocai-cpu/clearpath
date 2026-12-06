@@ -3,12 +3,12 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 
 /** Bump when the prompt or schema changes; recorded with every pre-check for the audit trail. */
-export const PRECHECK_PROMPT_VERSION = "2026-12-06.3";
+export const PRECHECK_PROMPT_VERSION = "2026-12-06.4";
 export const PRECHECK_MODEL = "claude-opus-5-5";
 
 /** A common pitfall reviewers approved for a checklist item; `ref` is a short handle for this prompt (P1, P2…). */
 export type PromptPitfall = { ref: string; title: string; guidance: string; example: string | null };
-export type CheckItem = { code: string; regulation: string; title: string; guidance: string; isBlocker: boolean; pitfalls?: PromptPitfall[] };
+export type CheckItem = { code: string; regulation: string; title: string; guidance: string; pitfalls?: PromptPitfall[] };
 export type AiVerdict = "ok" | "flagged" | "unsure";
 /** `pitfall` is the ref of the known pitfall a flag matches, if any. */
 export type PrecheckResult = { code: string; verdict: AiVerdict; finding: string; pitfall?: string | null };
@@ -104,7 +104,7 @@ function describe(input: PrecheckInput): string {
     "",
     "Checklist items:",
     ...input.items.flatMap((i) => [
-      `- ${i.code} [${i.regulation}${i.isBlocker ? ", blocker" : ""}] ${i.title}. Guidance: ${i.guidance}`,
+      `- ${i.code} [${i.regulation}] ${i.title}. Guidance: ${i.guidance}`,
       ...(i.pitfalls?.length
         ? ["  Common pitfalls on this item:", ...i.pitfalls.map((p) => `  - ${p.ref}: ${p.title}. ${p.guidance}${p.example ? ` Example seen before: "${p.example}"` : ""}`)]
         : []),

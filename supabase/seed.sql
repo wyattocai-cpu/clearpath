@@ -200,15 +200,11 @@ begin
         update public.reviews set stage = 'checklist_review', assignee_id = reviewer_id where id = rid;
 
         perform pg_temp.act(reviewer_id);
-        -- Automated checks pass on their own.
-        update public.review_checklist_items set result = 'pass'
-         where review_id = rid and automation = 'auto';
-
         if not is_latest or d.target = 'revisions' then
           update public.review_checklist_items
              set result = 'fail', note = 'Fails: ' || lower(title) || '. Please correct and resubmit.'
            where id = (select id from public.review_checklist_items
-                        where review_id = rid and is_blocker and automation <> 'auto'
+                        where review_id = rid
                         order by sort_order limit 1);
           update public.reviews
              set stage = 'revisions',

@@ -25,7 +25,7 @@ type Template = {
   applies_products: DbCategory[] | null;
   applies_channels: DbChannel[] | null;
   affiliate_only: boolean;
-  items: { code: string; title: string; is_blocker: boolean }[];
+  items: { code: string; title: string }[];
 };
 export type SubmitRefData = {
   products: { id: string; name: string; category: DbCategory }[];
@@ -359,7 +359,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
               <ul className="sub-tofix-list">
                 {base.toFix.items.map((i) => (
                   <li key={i.code}>
-                    <span className="tag blocker">Failed</span>
+                    <span className="tag fail">Failed</span>
                     <div>
                       <span className="strong">{i.title}</span> <span className="code mono muted small">{i.code}</span>
                       {i.note && <div className="small muted">{i.note}</div>}
@@ -467,7 +467,6 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
                           <span className="tag fail">Flagged</span>
                           <span className="strong">{f.title}</span>
                           <span className="code mono muted small">{f.code}</span>
-                          {f.isBlocker && <span className="tag blocker">Blocker</span>}
                         </div>
                         <p className="ai-finding">{f.finding}</p>
                         <label className="field">
@@ -543,7 +542,6 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
                     {g.items.map((i) => (
                       <li key={i.code} className="row" style={{ padding: "2px 0" }}>
                         <span className="code mono muted">{i.code}</span> {i.title}
-                        {i.is_blocker && <span className="tag blocker">Blocker</span>}
                       </li>
                     ))}
                   </ul>

@@ -9,8 +9,6 @@ export type ChecklistItem = {
   code: string;
   title: string;
   guidance: string;
-  blocker: boolean;
-  auto: boolean;
   result: CheckResult;
   note: string | null;
   completedBy: string | null;
@@ -128,7 +126,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       .single(),
     supabase
       .from("review_checklist_items")
-      .select("id, template_item_id, code, regulation, title, guidance, is_blocker, automation, result, note, completed_by, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
+      .select("id, template_item_id, code, regulation, title, guidance, result, note, completed_by, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
       .eq("review_id", asset.reviewId)
       .order("sort_order"),
     supabase
@@ -185,8 +183,6 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       code: it.code,
       title: it.title,
       guidance: it.guidance,
-      blocker: it.is_blocker,
-      auto: it.automation !== "manual",
       result: it.result,
       note: it.note,
       completedBy: it.completed_by,
