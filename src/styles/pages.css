@@ -1762,3 +1762,25 @@
     overflow: visible;
   }
 }
+
+@layer components {
+  /* Queue display settings */
+  .menu-heading {
+    padding: 6px var(--space-2) 4px;
+  }
+  .menu .menu-divided {
+    margin-top: var(--space-1);
+    border-top: var(--border-width) solid var(--line);
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    color: var(--accent);
+  }
+  .q-settings-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+}

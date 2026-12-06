@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, BellRing, CalendarClock, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
+import { ArrowDown, BellRing, CalendarClock, ChevronDown, LayoutGrid, Plus, Settings2, Table2, X } from "lucide-react";
 import { Avatar, Badge, DueTag, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { dueThisWeek } from "@/lib/due";
 import { useCatalog, useCurrentUser, useDirectory } from "@/components/user-context";
@@ -31,16 +31,39 @@ const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => 
   { key: "promos", label: "Promos expiring", tone: "fail", test: (a) => !!a.promoExpiring, sub: () => "Within 14 days — pull or renew" },
 ];
 
-type Col = "product" | "channel" | "stage" | "assignee" | "risk" | "age" | "due";
-const COLS: { key: Col; label: string }[] = [
-  { key: "product", label: "Product" },
-  { key: "channel", label: "Channel" },
-  { key: "stage", label: "Stage" },
-  { key: "assignee", label: "Assignee" },
-  { key: "risk", label: "Risk" },
-  { key: "age", label: "Age" },
-  { key: "due", label: "Due" },
-];
+/** Item metadata a person can show or hide, per view (Queue settings menu). */
+type Field = "thumb" | "id" | "version" | "product" | "channel" | "stage" | "assignee" | "risk" | "age" | "due";
+const FIELD_LABEL: Record<Field, string> = {
+  thumb: "Thumbnail",
+  id: "Asset ID",
+  version: "Version",
+  product: "Product",
+  channel: "Channel",
+  stage: "Stage",
+  assignee: "Assignee",
+  risk: "Risk",
+  age: "Age",
+  due: "Due date",
+};
+const VIEW_FIELDS: Record<"table" | "board", Field[]> = {
+  table: ["thumb", "id", "version", "product", "channel", "stage", "assignee", "risk", "age", "due"],
+  // Board columns are stages, so stage isn't a card field.
+  board: ["thumb", "id", "version", "product", "channel", "assignee", "risk", "age", "due"],
+};
+
+/** Hidden fields for a view, kept in localStorage as a comma list. */
+function useHiddenFields(view: "table" | "board") {
+  const [raw, setRaw] = useStored<string>(`cp.queue.hidden.${view}`, "");
+  const hidden = new Set(raw.split(",").filter(Boolean) as Field[]);
+  const toggle = (f: Field) => {
+    const next = new Set(hidden);
+    if (next.has(f)) next.delete(f);
+    else next.add(f);
+    setRaw([...next].join(","));
+  };
+  return { show: (f: Field) => !hidden.has(f), toggle, reset: () => setRaw(""), count: hidden.size };
+}
+type Show = (f: Field) => boolean;
 
 const cmp = (x: number, y: number) => (x === y ? 0 : x < y ? -1 : 1);
 
@@ -68,7 +91,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
   const [stage, setStage] = useState<Stage | null>(null);
   const [risk, setRisk] = useState<Risk | null>(null);
   const [sort, setSort] = useState<"due" | "age" | "name">("due");
-  const [hidden, setHidden] = useState<Col[]>([]);
+  const fields = useHiddenFields(view);
   const [query, setQuery] = useState(useSearchParams().get("q") ?? "");
   const qctx = useQueryContext();
   const parsed = useMemo(() => parseQuery(query), [query]);
@@ -208,19 +231,6 @@ export function QueueView({ assets }: { assets: Asset[] }) {
                   { label: "Name", checked: sort === "name", onSelect: () => setSort("name") },
                 ]}
               />
-              <Menu
-                trigger={
-                  <>
-                    <Columns3 size={13} /> Columns
-                  </>
-                }
-                keepOpen
-                items={COLS.map((c) => ({
-                  label: c.label,
-                  checked: !hidden.includes(c.key),
-                  onSelect: () => setHidden((h) => (h.includes(c.key) ? h.filter((k) => k !== c.key) : [...h, c.key])),
-                }))}
-              />
             </>
           )}
           <Menu
@@ -238,20 +248,35 @@ export function QueueView({ assets }: { assets: Asset[] }) {
               { label: "Stuck work", onSelect: () => (clearAll(), setTile("stuck")) },
             ]}
           />
+          <Menu
+            icon
+            label={`${view === "table" ? "Table" : "Board"} display settings`}
+            trigger={
+              <>
+                <Settings2 size={15} aria-hidden />
+                {fields.count > 0 && <span className="q-settings-dot" aria-hidden />}
+              </>
+            }
+            keepOpen
+            heading={view === "table" ? "Show in table rows" : "Show on board cards"}
+            items={[
+              ...VIEW_FIELDS[view].map((f) => ({ label: FIELD_LABEL[f], checked: fields.show(f), onSelect: () => fields.toggle(f) })),
+              ...(fields.count > 0 ? [{ label: "Show all", onSelect: fields.reset, divider: true }] : []),
+            ]}
+          />
         </div>
       </div>
 
       {view === "table" ? (
-        <QueueTable list={filtered} hidden={hidden} onOpen={open} onClear={clearAll} sort={sort} />
+        <QueueTable list={filtered} show={fields.show} onOpen={open} onClear={clearAll} sort={sort} />
       ) : (
-        <QueueBoard list={filtered} onOpen={open} />
+        <QueueBoard list={filtered} show={fields.show} onOpen={open} />
       )}
     </div>
   );
 }
 
-function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hidden: Col[]; onOpen: (a: Asset) => void; onClear: () => void; sort: string }) {
-  const show = (c: Col) => !hidden.includes(c);
+function QueueTable({ list, show, onOpen, onClear, sort }: { list: Asset[]; show: Show; onOpen: (a: Asset) => void; onClear: () => void; sort: string }) {
   return (
     <div className="card flush q-table-wrap">
       <div className="q-table-scroll">
@@ -273,15 +298,15 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
               <tr key={a.id} className="clickable" onClick={() => onOpen(a)}>
                 <td className="c-asset">
                   <div className="asset-cell">
-                    <Thumb asset={a} className="sm" />
+                    {show("thumb") && <Thumb asset={a} className="sm" />}
                     <div style={{ minWidth: 0 }}>
                       <Link href={`/assets/${a.id}`} className="name" onClick={(e) => e.stopPropagation()}>
                         {a.name}
                       </Link>{" "}
                       <NudgeMark at={a.nudgedAt} />
-                      <div className="meta">
-                        {a.id} · v{a.version}
-                      </div>
+                      {(show("id") || show("version")) && (
+                        <div className="meta">{[show("id") && a.id, show("version") && `v${a.version}`].filter(Boolean).join(" · ")}</div>
+                      )}
                     </div>
                   </div>
                 </td>
@@ -334,7 +359,7 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
   );
 }
 
-function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => void }) {
+function QueueBoard({ list, show, onOpen }: { list: Asset[]; show: Show; onOpen: (a: Asset) => void }) {
   const dir = useDirectory();
   // Nudged assets rise to the top of their column (most recent nudge first).
   const nudgeOrder = (a: Asset, b: Asset) => (b.nudgedAt ?? "").localeCompare(a.nudgedAt ?? "");
@@ -364,23 +389,25 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                   onClick={() => onOpen(a)}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(a)}
                 >
-                  <Thumb asset={a} />
+                  {show("thumb") && <Thumb asset={a} />}
                   <div className="name">{a.name}</div>
-                  <div className="card-meta">
-                    <div>
-                      {a.product} · {a.channel}
+                  {(show("product") || show("channel") || show("id")) && (
+                    <div className="card-meta">
+                      {(show("product") || show("channel")) && <div>{[show("product") && a.product, show("channel") && a.channel].filter(Boolean).join(" · ")}</div>}
+                      {show("id") && <div className="mono">{a.id}</div>}
                     </div>
-                    <div className="mono">{a.id}</div>
-                  </div>
+                  )}
                   <div className="foot">
-                    <RiskPill risk={a.risk} />
-                    <Badge>v{a.version}</Badge>
+                    {show("risk") && <RiskPill risk={a.risk} />}
+                    {show("version") && <Badge>v{a.version}</Badge>}
                     <NudgeMark at={a.nudgedAt} />
-                    <DueTag iso={a.dueISO} compact />
-                    <span className="age" title={isStuck(a) ? "Stuck: in this stage over 3 days" : undefined}>{formatAge(a.ageHours)}</span>
-                    <span title={dir.get(a.assigneeId)?.name ?? "Unassigned"}>
-                      <Avatar name={dir.get(a.assigneeId)?.name} />
-                    </span>
+                    {show("due") && <DueTag iso={a.dueISO} compact />}
+                    {show("age") && <span className="age" title={isStuck(a) ? "Stuck: in this stage over 3 days" : undefined}>{formatAge(a.ageHours)}</span>}
+                    {show("assignee") && (
+                      <span title={dir.get(a.assigneeId)?.name ?? "Unassigned"}>
+                        <Avatar name={dir.get(a.assigneeId)?.name} />
+                      </span>
+                    )}
                   </div>
                 </article>
               ))}
@@ -416,9 +443,28 @@ function FilterChip({ label, value, options, onChange }: { label: string; value:
   );
 }
 
-type MenuItem = { label: string; checked?: boolean; onSelect: () => void };
+type MenuItem = { label: string; checked?: boolean; divider?: boolean; onSelect: () => void };
 
-function Menu({ trigger, items, chip, bordered, keepOpen }: { trigger: React.ReactNode; items: MenuItem[]; chip?: boolean; bordered?: boolean; keepOpen?: boolean }) {
+function Menu({
+  trigger,
+  items,
+  chip,
+  bordered,
+  keepOpen,
+  icon,
+  label,
+  heading,
+}: {
+  trigger: React.ReactNode;
+  items: MenuItem[];
+  chip?: boolean;
+  bordered?: boolean;
+  keepOpen?: boolean;
+  /** Square icon button (give it a label). */
+  icon?: boolean;
+  label?: string;
+  heading?: string;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -434,13 +480,23 @@ function Menu({ trigger, items, chip, bordered, keepOpen }: { trigger: React.Rea
   }, [open]);
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button type="button" className={chip ? "chip" : bordered ? "btn" : "btn ghost"} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className={icon ? "icon-btn" : chip ? "chip" : bordered ? "btn" : "btn ghost"}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen(!open)}
+      >
         {trigger}
       </button>
       {open && (
-        <div className="menu" role="menu" style={{ top: "calc(100% + 4px)", left: chip ? 0 : undefined, right: chip ? undefined : 0 }}>
+        <div className="menu" role="menu" aria-label={heading ?? label} style={{ top: "calc(100% + 4px)", left: chip ? 0 : undefined, right: chip ? undefined : 0 }}>
+          {heading && <div className="menu-heading label">{heading}</div>}
           {items.map((it) => (
             <button
+              className={it.divider ? "menu-divided" : undefined}
               key={it.label}
               type="button"
               role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"}
