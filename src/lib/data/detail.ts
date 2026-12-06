@@ -19,6 +19,8 @@ export type ChecklistItem = {
 };
 export type ChecklistGroup = { regulation: string; name: string; items: ChecklistItem[] };
 
+export type Anchor = { x: number; y: number; w?: number; h?: number };
+
 export type CommentItem = {
   id: string;
   authorId: string;
@@ -26,7 +28,8 @@ export type CommentItem = {
   body: string;
   code: string | null;
   checklistItemId: string | null;
-  anchor: { x: number; y: number } | null;
+  /** Where on the asset the comment points, as fractions of its width / height. w and h are set for a highlighted area, absent for a point pin. */
+  anchor: Anchor | null;
   pin: number | null;
   resolved: boolean;
   version: number;
@@ -79,6 +82,15 @@ export type AssetDetail = {
   /** null when the user may not read the audit trail. */
   audit: AuditItem[] | null;
 };
+
+const isFrac = (n: unknown): n is number => typeof n === "number" && n >= 0 && n <= 1;
+
+/** A stored anchor, if it's well formed: a point, or a point plus a size. */
+function parseAnchor(raw: unknown): Anchor | null {
+  const a = raw as Partial<Anchor> | null;
+  if (!a || !isFrac(a.x) || !isFrac(a.y)) return null;
+  return isFrac(a.w) && isFrac(a.h) && a.w > 0 && a.h > 0 ? { x: a.x, y: a.y, w: a.w, h: a.h } : { x: a.x, y: a.y };
+}
 
 function fmtWhen(ts: string, now = new Date()): string {
   const day = fmtUpdated(ts, now);
@@ -172,7 +184,6 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       byId.get(c.parent_id)?.replies.push({ id: c.id, authorId: c.author_id, when: fmtWhen(c.created_at, now), body: c.body });
       continue;
     }
-    const anchor = c.anchor as { x?: number; y?: number } | null;
     const item: CommentItem = {
       id: c.id,
       authorId: c.author_id,
@@ -180,7 +191,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       body: c.body,
       code: c.review_checklist_items?.code ?? null,
       checklistItemId: c.checklist_item_id,
-      anchor: anchor && typeof anchor.x === "number" && typeof anchor.y === "number" ? { x: anchor.x, y: anchor.y } : null,
+      anchor: parseAnchor(c.anchor),
       pin: null,
       resolved: !!c.resolved_at,
       version: c.asset_versions?.version ?? asset.version,

@@ -57,16 +57,29 @@ export async function setCheckResult(itemId: string, result: CheckResult, note?:
 
 /* ---------------- Comments ---------------- */
 
+/** Clamp a highlighted area to the asset and round it; null if it's not a real area. */
+function cleanAnchor(a: { x: number; y: number; w: number; h: number }) {
+  if (![a.x, a.y, a.w, a.h].every(Number.isFinite)) return null;
+  const r = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 10_000) / 10_000;
+  const x = r(a.x), y = r(a.y);
+  const w = r(Math.min(a.w, 1 - x)), h = r(Math.min(a.h, 1 - y));
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
 export async function addComment(input: {
   assetId: string;
   versionId: string;
   body: string;
   parentId?: string;
   checklistItemId?: string;
+  /** Highlighted area of the asset, as fractions of its width / height. */
+  anchor?: { x: number; y: number; w: number; h: number };
 }): Promise<ActionResult> {
   const supabase = await createClient();
   const body = input.body.trim();
   if (!body) return fail("Write something first.");
+  const anchor = input.anchor ? cleanAnchor(input.anchor) : null;
+  if (input.anchor && !anchor) return fail("That highlighted area isn’t on the asset. Draw it again.");
   const { data: me } = await supabase.auth.getClaims();
   if (!me?.claims?.sub) return fail("Your session has expired. Sign in again.");
 
@@ -81,6 +94,7 @@ export async function addComment(input: {
     body,
     parent_id: input.parentId ?? null,
     checklist_item_id: input.checklistItemId ?? null,
+    anchor,
     mentions,
   });
   if (error) return fail(error.code === "42501" ? "You can’t comment on this asset." : error.message);
