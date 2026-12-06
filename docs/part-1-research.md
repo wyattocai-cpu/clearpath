@@ -52,7 +52,6 @@ Initial findings:
 **Specific pain points I'm seeing**
 - No versioning for assets
 - limited visibility: what assets are stuck? what needs a review? 
-- All changes are treated equally (new asset vs small change)
 - Manual audit trail (potential for human error)
 - Difficult promo tracking
 	- Something should alert you when a promo expires and that marketing material needs to be pulled

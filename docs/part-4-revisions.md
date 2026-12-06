@@ -37,6 +37,7 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Added email notifications for pending actions (submission received, changes requested, assigned, escalated, approval needed, approved), with per-kind settings on Profile. | [`2fa7a31`](https://github.com/wyattocai-cpu/clearpath/commit/2fa7a31), [`99e9702`](https://github.com/wyattocai-cpu/clearpath/commit/99e9702) |
 | Added a Playwright end-to-end suite that signs in as every role and checks what each can see and do. | [`9f23b64`](https://github.com/wyattocai-cpu/clearpath/commit/9f23b64) |
 | Added branded tooltips everywhere, a help menu (press ?) with a guide for your role, and an "Are you sure?" before final sign-off. | [`6240268`](https://github.com/wyattocai-cpu/clearpath/commit/6240268) |
+| Added @mention suggestions to comments drawn on the asset, opening into whichever side has room. | [`85d5f44`](https://github.com/wyattocai-cpu/clearpath/commit/85d5f44) |
 
 ## Tweaks (small, but important stuff)
 
@@ -84,3 +85,4 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Fixed checklist choices only filling in once the pointer left, the fail note form staying open, and ✕ then ✓ clearing the item. | [`9c81eb5`](https://github.com/wyattocai-cpu/clearpath/commit/9c81eb5), [`68e077d`](https://github.com/wyattocai-cpu/clearpath/commit/68e077d) |
 | Fixed @mentions only matching an exact, correctly cased name, and matching inside email addresses. | [`2474c65`](https://github.com/wyattocai-cpu/clearpath/commit/2474c65) |
 | Stopped emailing the demo accounts' @clearpath.example addresses, which made sends fail. | [`9624811`](https://github.com/wyattocai-cpu/clearpath/commit/9624811) |
+| Fixed the mention suggestions staying open after picking a person. | [`85d5f44`](https://github.com/wyattocai-cpu/clearpath/commit/85d5f44) |
