@@ -1755,3 +1755,10 @@
     display: none;
   }
 }
+
+@layer components {
+  /* The icon tabs always fit; no scroll container (it showed a stray vertical scrollbar). */
+  .ws-tabs:has(.ws-icon-tab) {
+    overflow: visible;
+  }
+}
