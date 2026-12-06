@@ -1,34 +1,36 @@
 "use client";
 
-import { Fragment, useState } from "react";
-import { Lock, Plus, Search } from "lucide-react";
+import { Fragment, useState, useTransition } from "react";
+import { Info, Lock, Plus, Search } from "lucide-react";
 import { Avatar, Pill } from "@/components/kit";
-import {
-  FIXED_RULES,
-  LOCKED_CELLS,
-  MATRIX,
-  PERMISSIONS,
-  ROLES,
-  USERS,
-  type PermState,
-  type RoleKey,
-  type User,
-  roleName,
-} from "@/lib/mock-data";
+import { savePermissions, setUserActive } from "@/lib/actions/admin";
+import type { DirectoryUser } from "@/lib/data/queries";
+import { FIXED_RULES, PERMISSIONS, ROLES, type PermState, type RoleKey, roleName } from "@/lib/mock-data";
 
 const NEXT: Record<PermState, PermState> = { off: "on", on: "own", own: "off" };
 const STATE_LABEL: Record<PermState, string> = { on: "Allowed", own: "Own / assigned only", off: "Not allowed" };
 const GROUPS = ["Assets", "Review", "Audit & admin"] as const;
 
-type Matrix = Record<string, Record<RoleKey, PermState>>;
+export type Matrix = Record<string, Record<RoleKey, PermState>>;
 
-export function PermissionsView() {
+export function PermissionsView({
+  matrix: saved,
+  locked: LOCKED_CELLS,
+  lastChanged,
+  users,
+  isAdmin,
+}: {
+  matrix: Matrix;
+  locked: Record<string, string>;
+  lastChanged: string | null;
+  users: DirectoryUser[];
+  isAdmin: boolean;
+}) {
   const [tab, setTab] = useState<"matrix" | "users">("matrix");
-  const [saved, setSaved] = useState<Matrix>(MATRIX);
-  const [draft, setDraft] = useState<Matrix>(MATRIX);
+  const [draft, setDraft] = useState<Matrix>(saved);
   const [confirming, setConfirming] = useState(false);
-  const [lastChanged, setLastChanged] = useState("Jules Ortiz · 2 Dec");
-  const [users, setUsers] = useState<User[]>(USERS);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const changes = PERMISSIONS.flatMap((p) =>
     ROLES.filter((r) => draft[p.key][r.key] !== saved[p.key][r.key]).map((r) => ({
@@ -40,7 +42,7 @@ export function PermissionsView() {
   );
 
   const cycle = (perm: string, role: RoleKey) => {
-    if (LOCKED_CELLS[`${perm}:${role}`]) return;
+    if (!isAdmin || LOCKED_CELLS[`${perm}:${role}`]) return;
     setDraft((d) => ({ ...d, [perm]: { ...d[perm], [role]: NEXT[d[perm][role]] } }));
   };
 
@@ -50,8 +52,8 @@ export function PermissionsView() {
     <div className="perm">
       <div className="page-head">
         <h1>Permissions</h1>
-        <span className="meta">Last changed by {lastChanged}</span>
-        {tab === "matrix" && (
+        {lastChanged && <span className="meta">Last changed by {lastChanged}</span>}
+        {tab === "matrix" && isAdmin && (
           <div className="actions">
             <button type="button" className="btn" disabled={!changes.length} onClick={() => setDraft(saved)}>
               Discard
@@ -62,6 +64,18 @@ export function PermissionsView() {
           </div>
         )}
       </div>
+
+      {!isAdmin && (
+        <div className="banner info" style={{ marginBottom: 16 }}>
+          <Info size={14} />
+          <span>Only admins can change permissions or users. You’re seeing them read-only.</span>
+        </div>
+      )}
+      {error && (
+        <div className="banner fail" role="alert" style={{ marginBottom: 16 }}>
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
         <button type="button" role="tab" className="tab" aria-selected={tab === "matrix"} onClick={() => setTab("matrix")}>
@@ -81,7 +95,7 @@ export function PermissionsView() {
               <span className="row"><span className="perm-cell">–</span> Not allowed</span>
               <span className="row"><span className="perm-cell changed" /> Unsaved change</span>
               <span className="row"><span className="perm-cell locked" /> Fixed by a rule</span>
-              <span className="muted" style={{ marginLeft: "auto" }}>Click a cell to change it</span>
+              {isAdmin && <span className="muted" style={{ marginLeft: "auto" }}>Click a cell to change it</span>}
             </div>
             <div className="perm-scroll">
               <table className="perm-table">
@@ -121,9 +135,10 @@ export function PermissionsView() {
                                 <button
                                   type="button"
                                   className={`perm-cell ${state === "off" ? "" : state} ${changed ? "changed" : ""} ${lock ? "locked" : ""}`}
-                                  title={lock ? `Fixed: ${lock}` : `${STATE_LABEL[state]}. Click to change.`}
+                                  title={lock ? `Fixed: ${lock}` : isAdmin ? `${STATE_LABEL[state]}. Click to change.` : STATE_LABEL[state]}
                                   aria-label={`${p.name}, ${r.name}: ${STATE_LABEL[state]}${lock ? " (fixed by a rule)" : ""}`}
-                                  aria-disabled={!!lock}
+                                  aria-disabled={!!lock || !isAdmin}
+                                  disabled={!isAdmin}
                                   onClick={() => cycle(p.key, r.key)}
                                 >
                                   {state === "on" ? "✓" : state === "off" ? "–" : ""}
@@ -154,7 +169,7 @@ export function PermissionsView() {
           </section>
         </>
       ) : (
-        <UsersTab users={users} setUsers={setUsers} />
+        <UsersTab users={users} isAdmin={isAdmin} onError={setError} />
       )}
 
       {confirming && (
@@ -182,13 +197,16 @@ export function PermissionsView() {
               <button
                 type="button"
                 className="btn primary"
-                onClick={() => {
-                  setSaved(draft);
-                  setLastChanged("Marcus Lee · just now");
-                  setConfirming(false);
-                }}
+                disabled={pending}
+                onClick={() =>
+                  startTransition(async () => {
+                    const r = await savePermissions(changes.map((c) => ({ perm: c.perm.key, role: c.role.key, to: c.to })));
+                    setConfirming(false);
+                    setError(r.ok ? null : r.error);
+                  })
+                }
               >
-                Save changes
+                {pending ? "Saving…" : "Save changes"}
               </button>
             </div>
           </div>
@@ -198,8 +216,9 @@ export function PermissionsView() {
   );
 }
 
-function UsersTab({ users, setUsers }: { users: User[]; setUsers: (fn: (u: User[]) => User[]) => void }) {
+function UsersTab({ users, isAdmin, onError }: { users: DirectoryUser[]; isAdmin: boolean; onError: (e: string | null) => void }) {
   const [q, setQ] = useState("");
+  const [pending, startTransition] = useTransition();
   const [role, setRole] = useState<RoleKey | "">("");
   const list = users.filter(
     (u) => (!q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())) && (!role || u.roles.includes(role)),
@@ -219,9 +238,11 @@ function UsersTab({ users, setUsers }: { users: User[]; setUsers: (fn: (u: User[
             </option>
           ))}
         </select>
-        <button type="button" className="btn primary" style={{ marginLeft: "auto" }}>
-          <Plus size={14} /> Invite user
-        </button>
+        {isAdmin && (
+          <button type="button" className="btn primary" style={{ marginLeft: "auto" }} disabled title="Inviting users isn’t set up yet">
+            <Plus size={14} /> Invite user
+          </button>
+        )}
       </div>
       <div className="card flush" style={{ overflowX: "auto" }}>
         <table className="table">
@@ -253,7 +274,9 @@ function UsersTab({ users, setUsers }: { users: User[]; setUsers: (fn: (u: User[
                     ))}
                   </span>
                 </td>
-                <td className="hide-narrow">{u.lastActive}</td>
+                <td className="hide-narrow">
+                  {u.lastActive ? new Date(u.lastActive).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}
+                </td>
                 <td>
                   <button
                     type="button"
@@ -261,7 +284,13 @@ function UsersTab({ users, setUsers }: { users: User[]; setUsers: (fn: (u: User[
                     role="switch"
                     aria-checked={u.active}
                     aria-label={`${u.name} active`}
-                    onClick={() => setUsers((us) => us.map((x) => (x.id === u.id ? { ...x, active: !x.active } : x)))}
+                    disabled={!isAdmin || pending}
+                    onClick={() =>
+                      startTransition(async () => {
+                        const r = await setUserActive(u.id, !u.active);
+                        onError(r.ok ? null : r.error);
+                      })
+                    }
                   />
                 </td>
               </tr>
