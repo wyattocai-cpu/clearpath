@@ -38,6 +38,7 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Added a Playwright end-to-end suite that signs in as every role and checks what each can see and do. | [`9f23b64`](https://github.com/wyattocai-cpu/clearpath/commit/9f23b64) |
 | Added branded tooltips everywhere, a help menu (press ?) with a guide for your role, and an "Are you sure?" before final sign-off. | [`6240268`](https://github.com/wyattocai-cpu/clearpath/commit/6240268) |
 | Added @mention suggestions to comments drawn on the asset, opening into whichever side has room. | [`85d5f44`](https://github.com/wyattocai-cpu/clearpath/commit/85d5f44) |
+| Carried the reviewer's checklist results and notes over to resubmitted versions, tagged "from vN" until re-checked. | [`9044965`](https://github.com/wyattocai-cpu/clearpath/commit/9044965) |
 
 ## Tweaks (small, but important stuff)
 
@@ -86,3 +87,4 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Fixed @mentions only matching an exact, correctly cased name, and matching inside email addresses. | [`2474c65`](https://github.com/wyattocai-cpu/clearpath/commit/2474c65) |
 | Stopped emailing the demo accounts' @clearpath.example addresses, which made sends fail. | [`9624811`](https://github.com/wyattocai-cpu/clearpath/commit/9624811) |
 | Fixed the mention suggestions staying open after picking a person. | [`85d5f44`](https://github.com/wyattocai-cpu/clearpath/commit/85d5f44) |
+| Fixed the Workspace reopening on the old version after a resubmission. | [`9044965`](https://github.com/wyattocai-cpu/clearpath/commit/9044965) |
