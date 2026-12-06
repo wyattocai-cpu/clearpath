@@ -371,7 +371,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             >
               <input type="file" className="sr-only" accept={Object.keys(ACCEPT).join(",")} onChange={(e) => pickFile(e.target.files?.[0])} />
               <Upload size={22} />
-              <span className="strong">Drop a file or browse</span>
+              <span className="strong">Drop a file or browse <Req /></span>
               <span className="small muted">PDF, PNG, JPG or HTML email · max 50 MB</span>
               {fileError && <span className="small" style={{ color: "var(--status-fail)" }}>{fileError}</span>}
             </label>
@@ -457,7 +457,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
                         </div>
                         <p className="ai-finding">{f.finding}</p>
                         <label className="field">
-                          <span className="label">Override reason</span>
+                          <span className="label">Override reason <Req /></span>
                           <input
                             className="input"
                             value={overrides[f.code] ?? ""}
@@ -509,7 +509,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
               <span className="label">Risk</span> {risk ? <RiskPill risk={risk} /> : <span className="muted">—</span>}
             </span>
             <span>
-              <span className="label">Disclosures</span> <strong className="tnum">{kinds.length}</strong> required
+              <span className="label">Disclosures</span> <strong className="tnum">{kinds.length}</strong> expected
             </span>
             <button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => setExpanded(!expanded)} disabled={!groups.length}>
               {expanded ? "Collapse" : "Expand"} {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -546,7 +546,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             title="Disclosures"
             done={sections[2].done}
             current={currentIdx === 2}
-            meta={kinds.length ? `${kinds.length - missingDisc.length} of ${kinds.length} listed · optional` : category && dbChannel ? "None expected" : "Pick a product and channel first"}
+            meta={kinds.length ? `${kinds.length - missingDisc.length} of ${kinds.length} listed` : category && dbChannel ? "None expected" : "Pick a product and channel first"}
           />
           {kinds.length === 0 ? (
             <p className="muted">Expected disclosures depend on the product, channel and affiliate status.</p>
@@ -662,13 +662,13 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
         <SectionHead n={2} title="Details" done={sections[1].done} current={currentIdx === 1} meta={`${detailsFilled} of ${detailsTotal} filled`} />
         <div className="sub-grid">
           <label className="field full">
-            <span className="label">Asset name</span>
+            <span className="label">Asset name <Req /></span>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Spring balance transfer email" disabled={identityLocked} />
             {base && <span className="hint">Everything is carried over from v{base.version}. Upload the new file and update what changed.</span>}
             {!base && createdAssetId && <span className="hint">Name, product, channel and affiliate are set now that the draft exists.</span>}
           </label>
           <label className="field">
-            <span className="label">Product</span>
+            <span className="label">Product <Req /></span>
             <select className="select" value={productId} onChange={(e) => setProductId(e.target.value)} disabled={identityLocked}>
               <option value="">Choose product…</option>
               {ref.products.map((p) => (
@@ -679,7 +679,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             </select>
           </label>
           <label className="field">
-            <span className="label">Channel</span>
+            <span className="label">Channel <Req /></span>
             <select className="select" value={channel} onChange={(e) => setChannel(e.target.value as Channel)} disabled={identityLocked}>
               <option value="">Choose channel…</option>
               {CHANNELS.map((c) => (
@@ -725,7 +725,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
           </label>
           <label className="field">
             <span className="label">
-              Needed by <span className="muted">(optional)</span>
+              Needed by
             </span>
             <input className="input" type="date" value={dueDate} min={today} onChange={(e) => setDueDate(e.target.value)} />
             <span className="hint">For launches or campaigns with a fixed date. Reviewers see it as the due date.</span>
@@ -733,7 +733,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
           <div className="field" aria-hidden />
           <fieldset className="field full" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="label" style={{ marginBottom: 5 }}>
-              Change type
+              Change type <Req />
             </legend>
             <div className="radio-cards">
               {CHANGE_TYPES.filter((c) => (base ? c.key !== "new" : c.key === "new")).map((c) => (
@@ -747,7 +747,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
           </fieldset>
           <label className="field full">
             <span className="label">
-              {base ? "What changed?" : "Summary"} <span className="muted">(optional)</span>
+              {base ? "What changed?" : "Summary"}
             </span>
             <textarea
               className="textarea"
@@ -773,5 +773,14 @@ function SectionHead({ n, title, done, current, meta }: { n: number; title: stri
         </span>
       )}
     </div>
+  );
+}
+
+/** Marks a required field. */
+function Req() {
+  return (
+    <span className="req" aria-label="required" title="Required">
+      *
+    </span>
   );
 }

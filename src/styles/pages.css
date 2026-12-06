@@ -1688,3 +1688,11 @@
     flex: none;
   }
 }
+
+@layer components {
+  .req {
+    color: var(--status-fail);
+    font-weight: var(--weight-strong);
+    margin-left: 1px;
+  }
+}
