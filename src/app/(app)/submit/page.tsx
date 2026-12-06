@@ -65,5 +65,5 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
     myAffiliateId: profile?.affiliate_id ?? null,
     base: baseRow,
   };
-  return <SubmitForm key={baseRow?.id ?? "new"} ref_={ref} />;
+  return <SubmitForm ref_={ref} />;
 }

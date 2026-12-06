@@ -92,7 +92,17 @@ async function sha256(file: File): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
+/**
+ * Each visit from a link starts a fresh form; only "Submit new version" (base set) is prefilled.
+ * Next keeps visited pages alive (Activity), so without this key a new submission would reappear with
+ * whatever was last typed, or a previous version's prefill. Back/forward still restores the draft.
+ */
+export function SubmitForm(props: { ref_: SubmitRefData }) {
+  const { bfcacheId } = useRouter();
+  return <SubmitFormInner key={`${bfcacheId}:${props.ref_.base?.id ?? "new"}`} {...props} />;
+}
+
+function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
   const router = useRouter();
   const base = ref.base;
   const lockedAffiliate = ref.myAffiliateId;
