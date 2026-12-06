@@ -39,6 +39,7 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Added branded tooltips everywhere, a help menu (press ?) with a guide for your role, and an "Are you sure?" before final sign-off. | [`6240268`](https://github.com/wyattocai-cpu/clearpath/commit/6240268) |
 | Added @mention suggestions to comments drawn on the asset, opening into whichever side has room. | [`85d5f44`](https://github.com/wyattocai-cpu/clearpath/commit/85d5f44) |
 | Carried the reviewer's checklist results and notes over to resubmitted versions, tagged "from vN" until re-checked. | [`9044965`](https://github.com/wyattocai-cpu/clearpath/commit/9044965) |
+| Enforced separation of duties everywhere: nobody triages, reviews or approves their own submission, in the database and the UI. | [`69b0563`](https://github.com/wyattocai-cpu/clearpath/commit/69b0563) |
 
 ## Tweaks (small, but important stuff)
 
@@ -69,6 +70,7 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Replaced the stat tiles with a tab strip, flattened the checklist and dropped the drawn thumbnails. | [`6cc3e85`](https://github.com/wyattocai-cpu/clearpath/commit/6cc3e85) |
 | Removed duplicate page titles and repeated status, and cut down on middle dots. | [`31421ae`](https://github.com/wyattocai-cpu/clearpath/commit/31421ae) |
 | Showed read-only risk in the Workspace as plain text, like everywhere else. | [`32987da`](https://github.com/wyattocai-cpu/clearpath/commit/32987da) |
+| Hid actions people can't take: New submission for non-submitters, review actions on your own work, and audit tabs without audit permission. | [`69b0563`](https://github.com/wyattocai-cpu/clearpath/commit/69b0563) |
 
 ## Bugs
 
@@ -88,3 +90,5 @@ Everything changed since the first wireframe pass ([`fe636fb`](https://github.co
 | Stopped emailing the demo accounts' @clearpath.example addresses, which made sends fail. | [`9624811`](https://github.com/wyattocai-cpu/clearpath/commit/9624811) |
 | Fixed the mention suggestions staying open after picking a person. | [`85d5f44`](https://github.com/wyattocai-cpu/clearpath/commit/85d5f44) |
 | Fixed the Workspace reopening on the old version after a resubmission. | [`9044965`](https://github.com/wyattocai-cpu/clearpath/commit/9044965) |
+| Fixed reviewers being offered New submission and the full form (with the AI check) even though they can't submit. | [`69b0563`](https://github.com/wyattocai-cpu/clearpath/commit/69b0563) |
+| Stopped review records (sign-off, publish, change request, escalation reason, nudges) being editable outside the action that sets them. | [`69b0563`](https://github.com/wyattocai-cpu/clearpath/commit/69b0563) |

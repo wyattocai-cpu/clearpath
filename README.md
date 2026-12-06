@@ -24,7 +24,7 @@ Clearpath is an internal tool for getting financial marketing assets through com
 - Every action is in the audit trail (exportable as CSV). Email notifications go out when someone has something to do.
 - Press **?** anywhere in the app for help.
 
-Row-level security in Postgres decides who sees and does what; separation-of-duties rules (nobody approves their own work) are enforced in the database.
+Row-level security and triggers in Postgres decide who sees and does what, following the Permissions matrix. Separation of duties is enforced in the database: nobody triages, reviews or approves their own submission, reviewers can't submit, and review records can only be written by the action that sets them. The app hides or greys out anything you can't do.
 
 ## Getting started
 
@@ -98,6 +98,7 @@ src/
   lib/actions/         # server actions (reviews, submissions, AI pre-check, pitfalls, permissions)
   lib/data/            # database queries and mapping
   lib/email/           # notification emails: templates, Resend sender, outbox
+  lib/ai/              # AI pre-check (Claude)
   lib/supabase/        # Supabase clients: browser, server, and proxy session refresh
   styles/              # tokens.css + layout/type/color, components, page assembly
   proxy.ts             # runs before each request; refreshes the Supabase session
