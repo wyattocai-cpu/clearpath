@@ -301,7 +301,7 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
                     <RiskPill risk={a.risk} />
                   </td>
                 )}
-                {show("age") && <td className={`num ${isStuck(a) ? "stuck" : ""}`}>{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</td>}
+                {show("age") && <td className={`num ${isStuck(a) ? "stuck" : ""}`}><span title={isStuck(a) ? "Stuck: in this stage over 3 days" : undefined}>{formatAge(a.ageHours)}</span></td>}
                 {show("due") && <td>{a.dueISO ? <DueTag iso={a.dueISO} compact /> : <span className="muted">—</span>}</td>}
               </tr>
             ))}
@@ -376,7 +376,7 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                     <Badge>v{a.version}</Badge>
                     <NudgeMark at={a.nudgedAt} />
                     <DueTag iso={a.dueISO} compact />
-                    <span className="age">{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</span>
+                    <span className="age" title={isStuck(a) ? "Stuck: in this stage over 3 days" : undefined}>{formatAge(a.ageHours)}</span>
                     <span title={dir.get(a.assigneeId)?.name ?? "Unassigned"}>
                       <Avatar name={dir.get(a.assigneeId)?.name} />
                     </span>
