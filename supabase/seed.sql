@@ -210,7 +210,11 @@ begin
            where id = (select id from public.review_checklist_items
                         where review_id = rid and is_blocker and automation <> 'auto'
                         order by sort_order limit 1);
-          update public.reviews set stage = 'revisions' where id = rid;
+          update public.reviews
+             set stage = 'revisions',
+                 revision_note = (select 'The ' || lower(title) || ' check fails. Fix it and upload a new version; the checklist has details.'
+                                    from public.review_checklist_items where review_id = rid and result = 'fail' order by sort_order limit 1)
+           where id = rid;
           continue;
         end if;
 

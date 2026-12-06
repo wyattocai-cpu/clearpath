@@ -44,6 +44,12 @@ export type SubmitRefData = {
     version: number;
     ownerId: string;
     disclosures: { kind_id: string; text: string; placement: string }[];
+    /** The previous version's details, carried into the new one. */
+    changeType: ChangeType;
+    summary: string;
+    notes: string;
+    /** When changes were requested: the reviewer's note and the failing checks. */
+    toFix: { note: string | null; by: string | null; items: { code: string; title: string; note: string | null }[] } | null;
   } | null;
 };
 
@@ -97,12 +103,13 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   const [affiliateId, setAffiliateId] = useState(base?.affiliate_id ?? lockedAffiliate ?? "");
   const [promoStart, setPromoStart] = useState(base?.promo_start ?? "");
   const [promoEnd, setPromoEnd] = useState(base?.promo_end ?? "");
-  const [changeType, setChangeType] = useState<ChangeType | "">(base ? "material" : "new");
-  const [summary, setSummary] = useState("");
+  // A new version starts from everything in the previous one except the file.
+  const [changeType, setChangeType] = useState<ChangeType | "">(base ? (base.changeType === "new" ? "material" : base.changeType) : "new");
+  const [summary, setSummary] = useState(base?.summary ?? "");
   const [disc, setDisc] = useState<Record<string, DiscRow>>(() =>
     Object.fromEntries((base?.disclosures ?? []).map((d) => [d.kind_id, { text: d.text, placement: d.placement }])),
   );
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(base?.notes ?? "");
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -220,6 +227,29 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
           <h1>{base ? `New version of ${base.title}` : "New submission"}</h1>
           {base && <span className="meta">{`${base.code} · will become v${base.version + 1}`}</span>}
         </div>
+
+        {base?.toFix && (base.toFix.note || base.toFix.items.length > 0) && (
+          <section className="card sub-tofix" aria-label="What to fix">
+            <div className="row">
+              <span className="label">To fix in this version</span>
+              {base.toFix.by && <span className="small muted">Requested by {base.toFix.by}</span>}
+            </div>
+            {base.toFix.note && <blockquote className="revision-note">{base.toFix.note}</blockquote>}
+            {base.toFix.items.length > 0 && (
+              <ul className="sub-tofix-list">
+                {base.toFix.items.map((i) => (
+                  <li key={i.code}>
+                    <span className="tag blocker">Failed</span>
+                    <div>
+                      <span className="strong">{i.title}</span> <span className="code mono muted small">{i.code}</span>
+                      {i.note && <div className="small muted">{i.note}</div>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {/* 1 + 2: Asset & Details */}
         {!file ? (
@@ -422,7 +452,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
           <label className="field full">
             <span className="label">Asset name</span>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Spring balance transfer email" disabled={!!base} />
-            {base && <span className="hint">The name stays the same across versions.</span>}
+            {base && <span className="hint">Everything is carried over from v{base.version}. Upload the new file and update what changed.</span>}
           </label>
           <label className="field">
             <span className="label">Product</span>

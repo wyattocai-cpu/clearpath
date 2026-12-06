@@ -29,11 +29,19 @@ import { LogoMark } from "@/components/logo-mark";
 
 type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
 
-/** Submitters and affiliates: their submissions and the submission form. */
-const SUBMITTER_NAV: NavItem[] = [
-  { href: "/submissions", label: "Submissions", icon: <Inbox size={16} />, match: (p) => p.startsWith("/submissions") || p.startsWith("/assets") },
-  { href: "/submit", label: "New", icon: <Plus size={16} />, match: (p) => p === "/submit" },
-];
+/** Submitters and affiliates: their submissions, their workspace and the submission form. */
+function submitterNav(lastAsset: string | undefined): NavItem[] {
+  return [
+    { href: "/submissions", label: "Submissions", icon: <Inbox size={16} />, match: (p) => p.startsWith("/submissions") },
+    {
+      href: lastAsset ? `/assets/${lastAsset}` : "/workspace",
+      label: "Workspace",
+      icon: <FolderOpen size={16} />,
+      match: (p) => p.startsWith("/assets") || p.startsWith("/workspace"),
+    },
+    { href: "/submit", label: "New", icon: <Plus size={16} />, match: (p) => p === "/submit" },
+  ];
+}
 
 /** Reviewers and approvers. Workspace reopens the last asset you had open; Permissions is for admins only. */
 function navFor(isAdmin: boolean, lastAsset: string | undefined): NavItem[] {
@@ -68,7 +76,8 @@ export function Shell({
   const [recent] = useRecentAssets();
   const assetNames = Object.fromEntries(assets.map((a) => [a.id, a.name]));
   const submitter = isSubmitterOnly(me.roles);
-  const NAV = submitter ? SUBMITTER_NAV : navFor(me.can("admin.permissions") === "on", recent.find((id) => id in assetNames));
+  const lastAsset = recent.find((id) => id in assetNames);
+  const NAV = submitter ? submitterNav(lastAsset) : navFor(me.can("admin.permissions") === "on", lastAsset);
   const isWorkspace = pathname.startsWith("/assets/");
   const [pref, setPref] = useStored<"collapsed" | "expanded">(
     isWorkspace ? "cp.sidebar.workspace" : "cp.sidebar.default",
@@ -128,7 +137,7 @@ export function Shell({
       </aside>
 
       <header className="shell-topbar">
-        <TopbarTitle pathname={pathname} assetNames={assetNames} submitter={submitter} />
+        <TopbarTitle pathname={pathname} assetNames={assetNames} />
         <GlobalSearch target={submitter ? "/submissions" : "/library"} />
         <Notifications items={notifications} />
       </header>
@@ -139,17 +148,7 @@ export function Shell({
   );
 }
 
-function TopbarTitle({ pathname, assetNames, submitter }: { pathname: string; assetNames: Record<string, string>; submitter: boolean }) {
-  if (pathname.startsWith("/assets/") && submitter) {
-    const id = pathname.split("/")[2];
-    return (
-      <nav className="topbar-title" aria-label="Breadcrumb">
-        <Link href="/submissions" className="link">Submissions</Link>
-        <span className="muted">/</span>
-        <span>{assetNames[id] ?? id}</span>
-      </nav>
-    );
-  }
+function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: Record<string, string> }) {
   if (pathname.startsWith("/assets/")) {
     const id = pathname.split("/")[2];
     return (

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
+import { ArrowDown, BellRing, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
 import { Avatar, Badge, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
@@ -176,7 +176,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
         <FilterChip label="Risk" value={risk} options={["High", "Standard", "Low"]} onChange={(v) => setRisk(v as Risk | null)} />
         {(onlyNudged || ACTIVE.some((a) => a.nudgedAt)) && (
           <button type="button" className={`chip ${onlyNudged ? "on" : ""}`} aria-pressed={onlyNudged} onClick={() => setOnlyNudged(!onlyNudged)}>
-            <span className="nudge-mark">!</span> Nudged <span className="tnum muted">{ACTIVE.filter((a) => a.nudgedAt).length}</span>
+            <BellRing size={12} /> Nudged <span className="tnum muted">{ACTIVE.filter((a) => a.nudgedAt).length}</span>
             {onlyNudged && <X size={12} />}
           </button>
         )}
@@ -357,7 +357,7 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                 >
                   <Thumb asset={a} />
                   <div className="name">
-                    <NudgeMark at={a.nudgedAt} /> {a.name}
+                    {a.name} <NudgeMark at={a.nudgedAt} compact />
                   </div>
                   <div className="sub">{a.product}</div>
                   <div className="foot">

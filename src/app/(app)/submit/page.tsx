@@ -26,11 +26,27 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
   const base = typeof code === "string" ? assets.find((a) => a.id === code.toUpperCase()) : undefined;
   let baseRow: SubmitRefData["base"] = null;
   if (base?.dbId) {
-    const [{ data: a }, { data: discs }] = await Promise.all([
+    const [{ data: a }, { data: discs }, { data: v }, { data: rv }, { data: fails }] = await Promise.all([
       supabase.from("assets").select("id, code, title, product_id, channel, affiliate_id, promo_start, promo_end").eq("id", base.dbId).single(),
       supabase.from("version_disclosures").select("kind_id, text, placement").eq("version_id", base.versionId!),
+      supabase.from("asset_versions").select("change_type, change_summary, reviewer_notes").eq("id", base.versionId!).single(),
+      supabase.from("reviews").select("stage, revision_note, profiles!reviews_revision_requested_by_fkey(full_name)").eq("id", base.reviewId!).single(),
+      supabase.from("review_checklist_items").select("code, title, note").eq("review_id", base.reviewId!).eq("result", "fail").order("sort_order"),
     ]);
-    if (a) baseRow = { ...a, version: base.version, ownerId: base.ownerId, disclosures: discs ?? [] };
+    if (a)
+      baseRow = {
+        ...a,
+        version: base.version,
+        ownerId: base.ownerId,
+        disclosures: discs ?? [],
+        changeType: v?.change_type ?? "material",
+        summary: v?.change_summary ?? "",
+        notes: v?.reviewer_notes ?? "",
+        toFix:
+          rv?.stage === "revisions"
+            ? { note: rv.revision_note, by: rv.profiles?.full_name ?? null, items: fails ?? [] }
+            : null,
+      };
   }
 
   const ref: SubmitRefData = {

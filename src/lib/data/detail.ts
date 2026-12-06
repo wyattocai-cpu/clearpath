@@ -59,6 +59,9 @@ export type AssetDetail = {
     finalSignoffAt: string | null;
     brandApprovedBy: string | null;
     submittedBy: string | null;
+    /** What the reviewer asked the submitter to change, and who asked. */
+    revisionNote: string | null;
+    revisionBy: string | null;
   };
   checklist: ChecklistGroup[];
   comments: CommentItem[];
@@ -101,7 +104,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
   const [review, items, comments, versions, kinds, allReviews, audit] = await Promise.all([
     supabase
       .from("reviews")
-      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, asset_versions(submitted_by)")
+      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, revision_note, revision_requested_by, asset_versions(submitted_by)")
       .eq("id", asset.reviewId)
       .single(),
     supabase
@@ -247,6 +250,8 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       finalSignoffAt: rv.final_signoff_at,
       brandApprovedBy: rv.brand_approved_by,
       submittedBy: rv.asset_versions?.submitted_by ?? null,
+      revisionNote: rv.revision_note,
+      revisionBy: rv.revision_requested_by,
     },
     checklist: [...groups.values()],
     comments: top,

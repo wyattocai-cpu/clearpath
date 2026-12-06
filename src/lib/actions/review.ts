@@ -139,6 +139,10 @@ export async function moveReview(reviewId: string, move: Move, opts: { reason?: 
     const principal = await firstActiveWithRole(supabase, "principal");
     if (principal) patch.assignee_id = principal;
   }
+  if (move === "request_changes") {
+    if (!opts.reason?.trim()) return fail("Tell the submitter what to change.");
+    patch.revision_note = opts.reason.trim();
+  }
   if (move === "escalate") {
     if (!opts.reason?.trim()) return fail("Say why this needs Legal.");
     patch.escalation_reason = opts.reason.trim();

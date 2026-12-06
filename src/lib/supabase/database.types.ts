@@ -423,14 +423,14 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "asset_id": string,"assignee_id": string | null,"brand_approved_at": string | null,"brand_approved_by": string | null,"created_at": string,"due_date": string | null,"escalation_reason": string | null,"final_signoff_at": string | null,"final_signoff_by": string | null,"id": string,"nudged_at": string | null,"nudged_by": string | null,"published_at": string | null,"published_by": string | null,"pulled_at": string | null,"pulled_by": string | null,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"version_id": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
+                    "asset_id": string,"assignee_id": string | null,"brand_approved_at": string | null,"brand_approved_by": string | null,"created_at": string,"due_date": string | null,"escalation_reason": string | null,"final_signoff_at": string | null,"final_signoff_by": string | null,"id": string,"nudged_at": string | null,"nudged_by": string | null,"published_at": string | null,"published_by": string | null,"pulled_at": string | null,"pulled_by": string | null,"revision_note": string | null,"revision_requested_by": string | null,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"version_id": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"nudged_at"?: string | null,"nudged_by"?: string | null,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id": string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
+                    "asset_id": string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"nudged_at"?: string | null,"nudged_by"?: string | null,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"revision_note"?: string | null,"revision_requested_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id": string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   Update: {
-                    "asset_id"?: string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"nudged_at"?: string | null,"nudged_by"?: string | null,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id"?: string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
+                    "asset_id"?: string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"nudged_at"?: string | null,"nudged_by"?: string | null,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"revision_note"?: string | null,"revision_requested_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id"?: string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   Relationships: [
                     {
@@ -478,6 +478,12 @@ isOneToOne: false
     },{
       foreignKeyName: "reviews_pulled_by_fkey"
       columns: ["pulled_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_revision_requested_by_fkey"
+      columns: ["revision_requested_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]

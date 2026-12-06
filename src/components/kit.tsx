@@ -1,5 +1,7 @@
 "use client";
 
+import { BellRing } from "lucide-react";
+
 import type { ReactNode } from "react";
 import { useDirectory } from "@/components/user-context";
 import {
@@ -160,13 +162,14 @@ export function Thumb({ asset, className = "", style }: { asset: Asset; classNam
   );
 }
 
-/** "!" marker for an asset its submitter has nudged. */
-export function NudgeMark({ at }: { at?: string | null }) {
+/** Marks an asset its submitter has nudged: a small bell badge ("compact" shows the bell alone). */
+export function NudgeMark({ at, compact = false }: { at?: string | null; compact?: boolean }) {
   if (!at) return null;
   const when = new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   return (
-    <span className="nudge-mark" title={`Nudged by the submitter on ${when}`} aria-label={`Nudged on ${when}`}>
-      !
+    <span className={`nudge-mark ${compact ? "compact" : ""}`} title={`Nudged by the submitter on ${when}`} aria-label={`Nudged on ${when}`}>
+      <BellRing size={11} strokeWidth={2.25} aria-hidden />
+      {!compact && "Nudged"}
     </span>
   );
 }

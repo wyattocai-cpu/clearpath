@@ -6,7 +6,7 @@ import { StagePill } from "@/components/kit";
 import { type AssetIndexItem, requestOpenAsset, useRecentAssets } from "@/components/shell/open-asset";
 
 /** The Workspace with nothing open: open an asset, or pick up something recent. */
-export function WorkspaceHome({ assets, mine }: { assets: AssetIndexItem[]; mine: AssetIndexItem[] }) {
+export function WorkspaceHome({ assets, mine, mineLabel }: { assets: AssetIndexItem[]; mine: AssetIndexItem[]; mineLabel: string }) {
   const [recent] = useRecentAssets();
   const byId = new Map(assets.map((a) => [a.id, a]));
   const recentItems = recent.map((id) => byId.get(id)).filter((a): a is AssetIndexItem => !!a).slice(0, 5);
@@ -46,7 +46,7 @@ export function WorkspaceHome({ assets, mine }: { assets: AssetIndexItem[]; mine
       )}
       {mine.length > 0 && (
         <section className="card flush">
-          <h3 className="ws-home-head">Needs my review</h3>
+          <h3 className="ws-home-head">{mineLabel}</h3>
           <ul className="ws-home-list">
             {mine.map((a) => (
               <Row key={a.id} a={a} />

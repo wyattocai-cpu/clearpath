@@ -36,7 +36,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     justSubmitted ? { text: `Submitted v${asset.version} for review. You’ll be notified when reviewers respond.` } : null,
   );
   const [now] = useState(() => Date.now());
-  const [escalating, setEscalating] = useState(false);
+  const [asking, setAsking] = useState<"escalate" | "request_changes" | null>(null);
   const [, rememberAsset] = useRecentAssets();
   // Remember this asset so the Workspace nav item reopens it.
   useEffect(() => {
@@ -50,6 +50,14 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const failed = items.filter((i) => i.result === "fail").length;
   const openBlockers = items.filter((i) => i.blocker && i.result !== "pass").length;
   const openComments = comments.filter((c) => !c.resolved).length;
+  // Submitters see what to fix first: failing checks pulled into their own group at the top.
+  const checklistGroups =
+    isOwnerView && failed > 0
+      ? [
+          { regulation: "To fix", name: "Failing checks, with your reviewer’s notes", items: items.filter((i) => i.result === "fail"), toFix: true },
+          ...checklist.map((g) => ({ ...g, items: g.items.filter((i) => i.result !== "fail"), toFix: false })).filter((g) => g.items.length),
+        ]
+      : checklist.map((g) => ({ ...g, toFix: false }));
 
   const viewingOld = version !== asset.version;
   const closed = stage === "locked" || stage === "published" || stage === "expired" || stage === "withdrawn";
@@ -112,10 +120,10 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         </button>,
       );
     if (reviewing && stage !== "escalation" && allowed("review.escalate"))
-      actions.push(<button key="e" type="button" className="btn" onClick={() => setEscalating(true)}>Escalate</button>);
+      actions.push(<button key="e" type="button" className="btn" onClick={() => setAsking("escalate")}>Escalate</button>);
     if (reviewing && allowed("review.request_changes"))
       actions.push(
-        <button key="c" type="button" className="btn" onClick={() => move("request_changes", "Changes requested. The submitter has been notified.")}>
+        <button key="c" type="button" className="btn" onClick={() => setAsking("request_changes")}>
           Request changes
         </button>,
       );
@@ -243,8 +251,9 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         <div className="banner warn">
           <AlertTriangle size={14} />
           <span>
-            Changes requested: {failed} failing item{failed === 1 ? "" : "s"} and {openComments} open comment{openComments === 1 ? "" : "s"}. The submitter uploads
-            a new version to continue.
+            Changes requested{review.revisionBy ? ` by ${dir.get(review.revisionBy)?.name ?? "a reviewer"}` : ""}: {failed} failing item{failed === 1 ? "" : "s"} and{" "}
+            {openComments} open comment{openComments === 1 ? "" : "s"}. The submitter uploads a new version to continue.
+            {review.revisionNote && <span className="revision-note">“{review.revisionNote}”</span>}
           </span>
         </div>
       )}
@@ -412,8 +421,8 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                     </p>
                   )}
                 </div>
-                {checklist.map((g) => (
-                  <div key={g.regulation} className="check-group">
+                {checklistGroups.map((g) => (
+                  <div key={g.regulation} className={`check-group ${g.toFix ? "to-fix" : ""}`}>
                     <div className="check-group-head">
                       <h3>{g.regulation}</h3>
                       <span className="small muted">{g.name}</span>
@@ -540,12 +549,31 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         </section>
       </div>
 
-      {escalating && (
-        <EscalateDialog
-          onCancel={() => setEscalating(false)}
+      {asking && (
+        <ReasonDialog
+          {...(asking === "escalate"
+            ? {
+                title: "Escalate to Legal",
+                help: "Legal is notified and the review is assigned to them. Say what needs a legal view.",
+                placeholder: "e.g. The headline may read as a commitment to lend.",
+                submitLabel: "Escalate",
+              }
+            : {
+                title: "Request changes",
+                help: `${dir.get(asset.ownerId)?.name ?? "The submitter"} sees this note at the top of their workspace. Say what to change; failed checklist items are listed for them too.`,
+                placeholder: "e.g. Move the go-to APR next to the 0% offer, and swap the unsubscribe link for the production one.",
+                submitLabel: "Send back to submitter",
+                initial: items
+                  .filter((i) => i.result === "fail")
+                  .map((i) => `• ${i.title}${i.note ? `: ${i.note}` : ""}`)
+                  .join("\n"),
+              })}
+          onCancel={() => setAsking(null)}
           onSubmit={(reason) => {
-            setEscalating(false);
-            move("escalate", "Escalated to Legal.", reason);
+            const which = asking;
+            setAsking(null);
+            if (which === "escalate") move("escalate", "Escalated to Legal.", reason);
+            else move("request_changes", "Changes requested. The submitter has been notified.", reason);
           }}
         />
       )}
@@ -746,8 +774,25 @@ function CommentsTab({
   );
 }
 
-function EscalateDialog({ onCancel, onSubmit }: { onCancel: () => void; onSubmit: (reason: string) => void }) {
-  const [reason, setReason] = useState("");
+/** A dialog that asks for a required note (escalation reason, changes requested). */
+function ReasonDialog({
+  title,
+  help,
+  placeholder,
+  submitLabel,
+  initial = "",
+  onCancel,
+  onSubmit,
+}: {
+  title: string;
+  help: string;
+  placeholder: string;
+  submitLabel: string;
+  initial?: string;
+  onCancel: () => void;
+  onSubmit: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState(initial);
   return (
     <>
       <div className="scrim" style={{ inset: 0 }} onClick={onCancel} />
@@ -755,29 +800,23 @@ function EscalateDialog({ onCancel, onSubmit }: { onCancel: () => void; onSubmit
         className="card perm-confirm"
         role="dialog"
         aria-modal="true"
-        aria-label="Escalate to Legal"
+        aria-label={title}
         onSubmit={(e) => {
           e.preventDefault();
           if (reason.trim()) onSubmit(reason.trim());
         }}
       >
-        <h2>Escalate to Legal</h2>
+        <h2>{title}</h2>
         <p className="muted" style={{ margin: "6px 0 12px" }}>
-          Legal is notified and the review is assigned to them. Say what needs a legal view.
+          {help}
         </p>
-        <textarea
-          className="textarea"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          autoFocus
-          placeholder="e.g. The headline may read as a commitment to lend."
-        />
+        <textarea className="textarea" rows={5} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus placeholder={placeholder} />
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
           <button type="button" className="btn" onClick={onCancel}>
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={!reason.trim()}>
-            Escalate
+            {submitLabel}
           </button>
         </div>
       </form>
@@ -914,6 +953,12 @@ function OwnerStatus({
         <div className="owner-status-text">
           {where.text} <NudgeMark at={asset.nudgedAt} />
         </div>
+        {where.yourTurn && detail.review.revisionNote && (
+          <blockquote className="revision-note">
+            <p>{detail.review.revisionNote}</p>
+            <footer className="small muted">— {dir.get(detail.review.revisionBy)?.name ?? "Your reviewer"}</footer>
+          </blockquote>
+        )}
         <div className="small muted">
           {where.yourTurn ? (
             <>
