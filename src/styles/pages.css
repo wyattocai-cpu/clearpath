@@ -1696,3 +1696,18 @@
     margin-left: 1px;
   }
 }
+
+@layer components {
+  /* Workspace side panel: icon tabs share the width evenly. */
+  .ws-tabs:has(.ws-icon-tab) {
+    gap: 0;
+    padding: 0 var(--space-2);
+  }
+  .ws-icon-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+}

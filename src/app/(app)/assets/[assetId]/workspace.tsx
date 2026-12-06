@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, ChevronDown, ChevronUp, Download, Eye, EyeOff, Info, Lock, MessageSquarePlus, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, BellRing, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -451,19 +451,29 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           <div className="tabs ws-tabs" role="tablist">
             {(
               [
-                ["checklist", "Checklist", `${passed}/${items.length}`],
-                ["comments", "Comments", String(openComments)],
-                ["history", "History", String(versions.length)],
-                ["disclosures", "Disclosures", ""],
-                ["audit", "Audit trail", ""],
-              ] as [Tab, string, string][]
+                ["checklist", "Checklist", `${passed}/${items.length}`, ListChecks],
+                ["comments", "Comments", String(openComments), MessageSquare],
+                ["history", "History", String(versions.length), History],
+                ["disclosures", "Disclosures", "", ShieldCheck],
+                ["audit", "Audit trail", "", ScrollText],
+              ] as [Tab, string, string, typeof ListChecks][]
             )
               .filter(([k]) => !(isOwnerView && k === "audit"))
-              .map(([k, label, n]) => (
-              <button key={k} type="button" role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-                {label} {n && <span className="n">{n}</span>}
-              </button>
-            ))}
+              .map(([k, label, n, Icon]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  className="tab ws-icon-tab"
+                  aria-selected={tab === k}
+                  aria-label={n ? `${label} (${n})` : label}
+                  title={label}
+                  onClick={() => setTab(k)}
+                >
+                  <Icon size={16} aria-hidden />
+                  {n && <span className="n">{n}</span>}
+                </button>
+              ))}
           </div>
           <div className="ws-panel-body">
             {tab === "checklist" && (
