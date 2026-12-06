@@ -1,10 +1,52 @@
-import { Suspense } from "react";
-import { SubmitForm } from "./submit-form";
+import type { Metadata } from "next";
+import { getSessionUser } from "@/lib/auth/session";
+import { listAssets } from "@/lib/data/queries";
+import { createClient } from "@/lib/supabase/server";
+import { SubmitForm, type SubmitRefData } from "./submit-form";
 
-export default function SubmitPage() {
-  return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
-      <SubmitForm />
-    </Suspense>
-  );
+export const metadata: Metadata = { title: "New submission · Clearpath" };
+
+export default async function SubmitPage({ searchParams }: PageProps<"/submit">) {
+  const { asset: code } = await searchParams;
+  const supabase = await createClient();
+  const user = await getSessionUser();
+  const [{ data: products }, { data: affiliates }, { data: kinds }, { data: templates }, { data: profile }, assets] = await Promise.all([
+    supabase.from("products").select("id, name, category").eq("active", true).order("category"),
+    supabase.from("affiliates").select("id, name").eq("active", true).order("name"),
+    supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
+    supabase
+      .from("checklist_templates")
+      .select("regulation, name, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(code, title, is_blocker, active, sort_order)")
+      .eq("active", true)
+      .order("sort_order"),
+    user ? supabase.from("profiles").select("affiliate_id").eq("id", user.id).single() : Promise.resolve({ data: null }),
+    typeof code === "string" ? listAssets() : Promise.resolve([]),
+  ]);
+
+  const base = typeof code === "string" ? assets.find((a) => a.id === code.toUpperCase()) : undefined;
+  let baseRow: SubmitRefData["base"] = null;
+  if (base?.dbId) {
+    const [{ data: a }, { data: discs }] = await Promise.all([
+      supabase.from("assets").select("id, code, title, product_id, channel, affiliate_id, promo_start, promo_end").eq("id", base.dbId).single(),
+      supabase.from("version_disclosures").select("kind_id, text, placement").eq("version_id", base.versionId!),
+    ]);
+    if (a) baseRow = { ...a, version: base.version, ownerId: base.ownerId, disclosures: discs ?? [] };
+  }
+
+  const ref: SubmitRefData = {
+    products: products ?? [],
+    affiliates: affiliates ?? [],
+    kinds: kinds ?? [],
+    templates: (templates ?? []).map((t) => ({
+      regulation: t.regulation,
+      name: t.name,
+      applies_products: t.applies_products,
+      applies_channels: t.applies_channels,
+      affiliate_only: t.affiliate_only,
+      items: (t.checklist_template_items ?? []).filter((i) => i.active).sort((x, y) => x.sort_order - y.sort_order),
+    })),
+    myAffiliateId: profile?.affiliate_id ?? null,
+    base: baseRow,
+  };
+  return <SubmitForm key={baseRow?.id ?? "new"} ref_={ref} />;
 }

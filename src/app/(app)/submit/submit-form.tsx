@@ -1,111 +1,244 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, FileText, Upload } from "lucide-react";
 import { Pill, RiskPill } from "@/components/kit";
-import { AFFILIATES, CHANNELS, PRODUCTS, type Product, checklistFor, getAsset, riskFor } from "@/lib/mock-data";
+import { finishSubmission, startSubmission } from "@/lib/actions/submit";
+import { CHANNEL_FROM_DB, CHANNEL_TO_DB, PRODUCT_FROM_DB, type DbCategory, type DbChannel } from "@/lib/data/map";
+import { CHANNELS, type Channel, type Risk } from "@/lib/mock-data";
+import { createClient } from "@/lib/supabase/client";
+
+type Kind = {
+  id: string;
+  name: string;
+  default_text: string | null;
+  applies_products: DbCategory[] | null;
+  applies_channels: DbChannel[] | null;
+  affiliate_only: boolean;
+};
+type Template = {
+  regulation: string;
+  name: string;
+  applies_products: DbCategory[] | null;
+  applies_channels: DbChannel[] | null;
+  affiliate_only: boolean;
+  items: { code: string; title: string; is_blocker: boolean }[];
+};
+export type SubmitRefData = {
+  products: { id: string; name: string; category: DbCategory }[];
+  affiliates: { id: string; name: string }[];
+  kinds: Kind[];
+  templates: Template[];
+  /** Set for affiliate partners: their submissions always belong to their affiliate. */
+  myAffiliateId: string | null;
+  base: {
+    id: string;
+    code: string;
+    title: string;
+    product_id: string;
+    channel: DbChannel;
+    affiliate_id: string | null;
+    promo_start: string | null;
+    promo_end: string | null;
+    version: number;
+    ownerId: string;
+    disclosures: { kind_id: string; text: string; placement: string }[];
+  } | null;
+};
 
 const CHANGE_TYPES = [
   { key: "new", title: "New asset", desc: "Full review" },
   { key: "material", title: "Material change", desc: "Rates, terms or offer changed" },
   { key: "minor", title: "Minor edit", desc: "Copy or layout only" },
   { key: "renewal", title: "Renewal", desc: "Same asset, new dates" },
+] as const;
+type ChangeType = (typeof CHANGE_TYPES)[number]["key"];
+
+const PLACEMENTS = [
+  { key: "below_headline", label: "Below headline" },
+  { key: "near_cta", label: "Near CTA" },
+  { key: "footer", label: "Footer" },
+  { key: "top_of_page", label: "Top of page" },
 ];
 
-const PLACEMENTS = ["Below headline", "Near CTA", "Footer", "Top of page"];
+const ACCEPT: Record<string, string> = { "application/pdf": "PDF", "image/png": "PNG", "image/jpeg": "JPG", "text/html": "HTML" };
+const MAX_BYTES = 50 * 1024 * 1024;
 
-type DiscRow = { kind: string; text: string; placement: string };
+type DiscRow = { text: string; placement: string };
 
-function requiredDisclosures(product: Product | "", channel: string, affiliate: boolean): string[] {
-  const kinds: string[] = [];
-  if (product === "Credit card") kinds.push("APR disclosure", "Promo terms");
-  if (product === "Personal loan") kinds.push("APR range", "Representative example");
-  if (product === "Mortgage prequal") kinds.push("NMLS ID", "Equal housing", "Not a commitment to lend");
-  if (affiliate) kinds.push("Paid relationship");
-  if (channel === "Email") kinds.push("Unsubscribe");
-  if (channel === "SMS") kinds.push("STOP opt-out");
-  return kinds;
+/** Same rule the database uses when it opens the review (asset_versions_after_insert). */
+function startingRisk(category: DbCategory, change: ChangeType, affiliate: boolean): Risk {
+  if (change === "minor" || change === "renewal") return affiliate ? "Standard" : "Low";
+  if (category === "mortgage_prequal" || affiliate || change === "new") return "High";
+  return "Standard";
 }
 
-export function SubmitForm() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const base = getAsset(params.get("asset") ?? "");
+function fmtSize(n: number) {
+  return n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+}
 
-  const [file, setFile] = useState<{ name: string; size: string } | null>(base ? { name: `${base.id.toLowerCase()}-v${base.version}.html`, size: "412 KB" } : null);
-  const [product, setProduct] = useState<Product | "">(base?.product ?? "");
-  const [channel, setChannel] = useState<string>(base?.channel ?? "");
-  const [isAffiliate, setIsAffiliate] = useState(!!base?.affiliate);
-  const [affiliate, setAffiliate] = useState<string>(base?.affiliate ?? "");
-  const [promoStart, setPromoStart] = useState("");
-  const [promoEnd, setPromoEnd] = useState("");
-  const [changeType, setChangeType] = useState(base ? "material" : "");
+async function sha256(file: File): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
+  const router = useRouter();
+  const base = ref.base;
+  const lockedAffiliate = ref.myAffiliateId;
+
+  const [file, setFile] = useState<File | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [title, setTitle] = useState(base?.title ?? "");
+  const [productId, setProductId] = useState(base?.product_id ?? "");
+  const [channel, setChannel] = useState<Channel | "">(base ? CHANNEL_FROM_DB[base.channel] : "");
+  const [isAffiliate, setIsAffiliate] = useState(!!lockedAffiliate || !!base?.affiliate_id);
+  const [affiliateId, setAffiliateId] = useState(base?.affiliate_id ?? lockedAffiliate ?? "");
+  const [promoStart, setPromoStart] = useState(base?.promo_start ?? "");
+  const [promoEnd, setPromoEnd] = useState(base?.promo_end ?? "");
+  const [changeType, setChangeType] = useState<ChangeType | "">(base ? "material" : "new");
   const [summary, setSummary] = useState("");
-  const [disc, setDisc] = useState<Record<string, DiscRow>>({});
+  const [disc, setDisc] = useState<Record<string, DiscRow>>(() =>
+    Object.fromEntries((base?.disclosures ?? []).map((d) => [d.kind_id, { text: d.text, placement: d.placement }])),
+  );
   const [notes, setNotes] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  /** Kept across retries so a failed upload doesn't create a second asset. */
+  const [createdAssetId, setCreatedAssetId] = useState<string | null>(null);
 
-  const kinds = requiredDisclosures(product, channel, isAffiliate);
-  const groups = useMemo(() => (product ? checklistFor(product, channel, isAffiliate) : []), [product, channel, isAffiliate]);
+  const previewUrl = useMemo(() => (file && file.type !== "application/pdf" ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => void (previewUrl && URL.revokeObjectURL(previewUrl)), [previewUrl]);
+
+  const product = ref.products.find((p) => p.id === productId);
+  const category = product?.category;
+  const dbChannel = channel ? CHANNEL_TO_DB[channel] : undefined;
+  const affiliateFlag = isAffiliate || channel === "Affiliate page";
+
+  const applies = (x: { applies_products: DbCategory[] | null; applies_channels: DbChannel[] | null; affiliate_only: boolean }) =>
+    !!category &&
+    !!dbChannel &&
+    (!x.applies_products || x.applies_products.includes(category)) &&
+    (!x.applies_channels || x.applies_channels.includes(dbChannel)) &&
+    (!x.affiliate_only || affiliateFlag);
+
+  const kinds = ref.kinds.filter(applies);
+  const groups = useMemo(() => ref.templates.filter(applies), [ref.templates, category, dbChannel, affiliateFlag]); // eslint-disable-line react-hooks/exhaustive-deps
   const checkCount = groups.reduce((n, g) => n + g.items.length, 0);
-  const risk = product && changeType ? riskFor(product, changeType, isAffiliate) : null;
+  const risk = category && changeType ? startingRisk(category, changeType, affiliateFlag) : null;
 
-  const detailFields = [!!product, !!channel, !isAffiliate || !!affiliate, !!promoStart, !!promoEnd, !!changeType, !!summary.trim()];
+  const detailFields = [!!title.trim(), !!productId, !!channel, !isAffiliate || !!affiliateId, !!changeType, !!summary.trim()];
+  const detailsTotal = detailFields.length;
   const detailsFilled = detailFields.filter(Boolean).length;
-  const missingDisc = kinds.filter((k) => !disc[k]?.text.trim());
+  const missingDisc = kinds.filter((k) => !disc[k.id]?.text.trim());
   const sections = [
     { id: "s-asset", label: "Asset", done: !!file },
-    { id: "s-details", label: "Details", done: detailsFilled === 7 },
-    { id: "s-disclosures", label: "Disclosures", done: kinds.length > 0 && missingDisc.length === 0 },
+    { id: "s-details", label: "Details", done: detailsFilled === detailsTotal },
+    { id: "s-disclosures", label: "Disclosures", done: !!category && !!dbChannel && missingDisc.length === 0 },
     { id: "s-review", label: "Review", done: false },
   ];
   const currentIdx = sections.findIndex((s) => !s.done);
 
   const missing: string[] = [];
   if (!file) missing.push("asset file");
-  if (detailsFilled < 7) missing.push(`${7 - detailsFilled} detail${7 - detailsFilled > 1 ? "s" : ""}`);
-  if (missingDisc.length) missing.push(missingDisc.map((k) => `${k.toLowerCase()} disclosure`).join(", "));
-  const canSubmit = missing.length === 0;
-
-  const flash = (m: string) => {
-    setToast(m);
-    window.setTimeout(() => setToast(null), 2400);
-  };
+  if (detailsFilled < detailsTotal) missing.push(`${detailsTotal - detailsFilled} detail${detailsTotal - detailsFilled > 1 ? "s" : ""}`);
+  if (missingDisc.length) missing.push(missingDisc.map((k) => `${k.name.toLowerCase()}`).join(", "));
+  if (promoStart && promoEnd && promoEnd < promoStart) missing.push("promo end after start");
+  const canSubmit = missing.length === 0 && !busy;
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-  const updateDisc = (kind: string, patch: Partial<DiscRow>) =>
-    setDisc((d) => ({ ...d, [kind]: { ...(d[kind] ?? { kind, text: "", placement: "Footer" }), ...patch } }));
+  const pickFile = (f: File | undefined) => {
+    if (!f) return;
+    if (!(f.type in ACCEPT)) return setFileError("Use a PDF, PNG, JPG or HTML file.");
+    if (f.size > MAX_BYTES) return setFileError("Files can be up to 50 MB.");
+    setFileError(null);
+    setFile(f);
+  };
+
+  const updateDisc = (kindId: string, patch: Partial<DiscRow>) =>
+    setDisc((d) => ({ ...d, [kindId]: { ...(d[kindId] ?? { text: "", placement: "footer" }), ...patch } }));
+
+  const submit = async () => {
+    if (!file || !product || !dbChannel || !changeType) return;
+    setError(null);
+    try {
+      // 1. Create the asset (or update promo dates on an existing one).
+      setBusy("Creating the submission…");
+      let assetId = base?.id ?? createdAssetId;
+      const started = await startSubmission({
+        assetId: assetId ?? undefined,
+        title,
+        productId: product.id,
+        channel: dbChannel,
+        affiliateId: isAffiliate ? affiliateId || null : null,
+        promoStart: promoStart || null,
+        promoEnd: promoEnd || null,
+      });
+      if (!started.ok) throw new Error(started.error);
+      assetId = started.assetId;
+      if (!base) setCreatedAssetId(assetId);
+
+      // 2. Upload the file into the asset's folder, with its fingerprint.
+      setBusy("Uploading the file…");
+      const hash = await sha256(file);
+      const safe = file.name.replace(/[^\w.-]+/g, "-").slice(-80);
+      const path = `${assetId}/${crypto.randomUUID().slice(0, 8)}-${safe}`;
+      const { error: upErr } = await createClient().storage.from("asset-files").upload(path, file, { contentType: file.type, upsert: false });
+      if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
+
+      // 3. Record the version and its disclosures; the database opens the review.
+      setBusy("Opening the review…");
+      const done = await finishSubmission({
+        assetId,
+        storagePath: path,
+        fileName: file.name,
+        mimeType: file.type,
+        fileSize: file.size,
+        contentHash: hash,
+        changeType,
+        summary,
+        notes,
+        disclosures: kinds.map((k) => ({ kindId: k.id, text: disc[k.id]?.text ?? "", placement: disc[k.id]?.placement ?? "footer" })),
+      });
+      if (!done.ok) throw new Error(done.error);
+      router.push(`/assets/${done.code}?submitted=1`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setBusy(null);
+    }
+  };
+
+  const productLabel = (p: { name: string; category: DbCategory }) => `${PRODUCT_FROM_DB[p.category]} — ${p.name}`;
 
   return (
     <div className="sub">
       <div className="sub-flow">
         <div className="page-head">
-          <h1>{base ? `New version of ${base.name}` : "New submission"}</h1>
-          <span className="meta">{base ? `${base.id} · will become v${base.version + 1}` : "Draft saved 2 min ago"}</span>
+          <h1>{base ? `New version of ${base.title}` : "New submission"}</h1>
+          {base && <span className="meta">{`${base.code} · will become v${base.version + 1}`}</span>}
         </div>
 
         {/* 1 + 2: Asset & Details */}
         {!file ? (
           <>
-            <button
-              type="button"
+            <label
               id="s-asset"
               className="sub-drop"
-              onClick={() => setFile({ name: "spring-bt-email.html", size: "412 KB" })}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                const f = e.dataTransfer.files[0];
-                if (f) setFile({ name: f.name, size: `${Math.max(1, Math.round(f.size / 1024))} KB` });
+                pickFile(e.dataTransfer.files[0]);
               }}
             >
+              <input type="file" className="sr-only" accept={Object.keys(ACCEPT).join(",")} onChange={(e) => pickFile(e.target.files?.[0])} />
               <Upload size={22} />
-              <span className="strong">Drop file or browse</span>
-              <span className="small muted">PDF, PNG, JPG, HTML email · max 50 MB</span>
-            </button>
+              <span className="strong">Drop a file or browse</span>
+              <span className="small muted">PDF, PNG, JPG or HTML email · max 50 MB</span>
+              {fileError && <span className="small" style={{ color: "var(--status-fail)" }}>{fileError}</span>}
+            </label>
             {renderDetails()}
           </>
         ) : (
@@ -113,24 +246,23 @@ export function SubmitForm() {
             <section id="s-asset" className="card sub-section">
               <SectionHead n={1} title="Asset" done />
               <div className="sub-thumb">
-                <div className="sub-thumb-inner">
-                  <div className="cr-brand">Clearpath</div>
-                  <div className="cr-hero">
-                    <div className="cr-headline" style={{ fontSize: 15 }}>0% intro APR on balance transfers for 15 months</div>
-                    <div className="cr-cta">See if you’re pre-qualified</div>
+                {file.type.startsWith("image/") && previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={previewUrl} alt="" className="sub-file-preview" />
+                ) : file.type === "text/html" && previewUrl ? (
+                  <iframe src={previewUrl} title="HTML preview" sandbox="" className="sub-file-preview" />
+                ) : (
+                  <div className="sub-file-icon">
+                    <FileText size={32} className="muted" />
+                    <span className="small muted">{ACCEPT[file.type]} file</span>
                   </div>
-                  <div className="cr-stats">
-                    <div><div className="cr-stat">0%</div><div className="cr-stat-l">Intro APR</div></div>
-                    <div><div className="cr-stat">$0</div><div className="cr-stat-l">Annual fee</div></div>
-                    <div><div className="cr-stat">1.5%</div><div className="cr-stat-l">Cash back</div></div>
-                  </div>
-                </div>
+                )}
               </div>
               <div className="row" style={{ marginTop: 10 }}>
                 <FileText size={14} className="muted" />
-                <span className="mono">{file.name}</span>
-                <span className="muted small">{file.size}</span>
-                <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => setFile(null)}>
+                <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{file.name}</span>
+                <span className="muted small">{fmtSize(file.size)}</span>
+                <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => setFile(null)} disabled={!!busy}>
                   Replace
                 </button>
               </div>
@@ -144,12 +276,12 @@ export function SubmitForm() {
           <div className="sub-strip-row">
             <span>
               <span className="label">Checklist</span>{" "}
-              {product ? (
+              {category && dbChannel ? (
                 <>
                   <strong className="tnum">{checkCount}</strong> checks will apply
                 </>
               ) : (
-                <span className="muted">Pick a product to see which checks apply</span>
+                <span className="muted">Pick a product and channel to see which checks apply</span>
               )}
             </span>
             <span>
@@ -158,7 +290,7 @@ export function SubmitForm() {
             <span>
               <span className="label">Disclosures</span> <strong className="tnum">{kinds.length}</strong> required
             </span>
-            <button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => setExpanded(!expanded)} disabled={!product}>
+            <button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => setExpanded(!expanded)} disabled={!groups.length}>
               {expanded ? "Collapse" : "Expand"} {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
             </button>
           </div>
@@ -168,13 +300,15 @@ export function SubmitForm() {
                 <div key={g.regulation}>
                   <div className="row" style={{ marginBottom: 4 }}>
                     <h3>{g.regulation}</h3>
-                    <span className="small muted">{g.name} · {g.items.length}</span>
+                    <span className="small muted">
+                      {g.name} · {g.items.length}
+                    </span>
                   </div>
                   <ul className="small">
                     {g.items.map((i) => (
                       <li key={i.code} className="row" style={{ padding: "2px 0" }}>
                         <span className="code mono muted">{i.code}</span> {i.title}
-                        {i.blocker && <span className="tag blocker">Blocker</span>}
+                        {i.is_blocker && <span className="tag blocker">Blocker</span>}
                       </li>
                     ))}
                   </ul>
@@ -186,19 +320,33 @@ export function SubmitForm() {
 
         {/* 3: Disclosures */}
         <section id="s-disclosures" className="card sub-section">
-          <SectionHead n={3} title="Disclosures" done={sections[2].done} current={currentIdx === 2} meta={kinds.length ? `${kinds.length - missingDisc.length} of ${kinds.length} added` : "Pick a product and channel first"} />
+          <SectionHead
+            n={3}
+            title="Disclosures"
+            done={sections[2].done}
+            current={currentIdx === 2}
+            meta={kinds.length ? `${kinds.length - missingDisc.length} of ${kinds.length} added` : category && dbChannel ? "None required" : "Pick a product and channel first"}
+          />
           {kinds.length === 0 && <p className="muted">Required disclosures depend on the product, channel and affiliate status.</p>}
           <ul className="sub-disc">
             {kinds.map((k) => {
-              const row = disc[k];
+              const row = disc[k.id];
               const present = !!row?.text.trim();
               return (
-                <li key={k}>
-                  <span className="strong">{k}</span>
-                  <input className="input" placeholder={`Paste the ${k.toLowerCase()} text as it appears`} value={row?.text ?? ""} onChange={(e) => updateDisc(k, { text: e.target.value })} aria-label={`${k} text`} />
-                  <select className="select" value={row?.placement ?? "Footer"} onChange={(e) => updateDisc(k, { placement: e.target.value })} aria-label={`${k} placement`}>
+                <li key={k.id}>
+                  <span className="strong">{k.name}</span>
+                  <input
+                    className="input"
+                    placeholder={k.default_text ? `e.g. ${k.default_text}` : `Paste the ${k.name.toLowerCase()} text as it appears`}
+                    value={row?.text ?? ""}
+                    onChange={(e) => updateDisc(k.id, { text: e.target.value })}
+                    aria-label={`${k.name} text`}
+                  />
+                  <select className="select" value={row?.placement ?? "footer"} onChange={(e) => updateDisc(k.id, { placement: e.target.value })} aria-label={`${k.name} placement`}>
                     {PLACEMENTS.map((p) => (
-                      <option key={p}>{p}</option>
+                      <option key={p.key} value={p.key}>
+                        {p.label}
+                      </option>
                     ))}
                   </select>
                   <Pill tone={present ? "pass" : "fail"}>{present ? "Present" : "Missing"}</Pill>
@@ -212,12 +360,14 @@ export function SubmitForm() {
         <section id="s-review" className="card sub-section">
           <SectionHead n={4} title="Review" current={currentIdx === 3} meta="Check before submitting" />
           <dl className="kv">
+            <dt>Name</dt>
+            <dd>{title || <span className="muted">—</span>}</dd>
             <dt>Product</dt>
-            <dd>{PRODUCTS.find((p) => p.key === product)?.full ?? <span className="muted">—</span>}</dd>
+            <dd>{product ? productLabel(product) : <span className="muted">—</span>}</dd>
             <dt>Channel</dt>
             <dd>{channel || <span className="muted">—</span>}</dd>
             <dt>Affiliate</dt>
-            <dd>{isAffiliate ? affiliate || <span className="muted">Not chosen</span> : "None (Clearpath only)"}</dd>
+            <dd>{isAffiliate ? ref.affiliates.find((a) => a.id === affiliateId)?.name ?? <span className="muted">Not chosen</span> : "None (Clearpath only)"}</dd>
             <dt>Promo dates</dt>
             <dd className="tnum">{promoStart || promoEnd ? `${promoStart || "?"} → ${promoEnd || "?"}` : <span className="muted">—</span>}</dd>
             <dt>Change type</dt>
@@ -234,63 +384,60 @@ export function SubmitForm() {
 
       {/* Progress column */}
       <aside className="sub-progress card" aria-label="Progress">
-        <div className="label" style={{ marginBottom: 8 }}>Progress</div>
+        <div className="label" style={{ marginBottom: 8 }}>
+          Progress
+        </div>
         <ol className="sub-steps">
           {sections.map((s, i) => (
             <li key={s.id}>
               <button type="button" className={`sub-step ${s.done ? "done" : ""} ${i === currentIdx ? "current" : ""}`} onClick={() => scrollTo(s.id)}>
-                <span className="marker" aria-hidden>{s.done ? "✓" : ""}</span>
+                <span className="marker" aria-hidden>
+                  {s.done ? "✓" : ""}
+                </span>
                 {s.label}
               </button>
             </li>
           ))}
         </ol>
         <div className="sub-buttons">
-          <button type="button" className="btn block" onClick={() => flash("Draft saved.")}>
-            Save draft
+          <button type="button" className="btn primary block" disabled={!canSubmit} onClick={submit}>
+            {busy ?? (base ? `Submit v${base.version + 1} for review` : "Submit for review")}
           </button>
-          <button
-            type="button"
-            className="btn primary block"
-            disabled={!canSubmit}
-            onClick={() => {
-              flash("Submitted for review.");
-              window.setTimeout(() => router.push("/"), 900);
-            }}
-          >
-            Submit for review
-          </button>
-          {!canSubmit && <p className="hint">Missing: {missing.join(", ")}</p>}
+          {!canSubmit && !busy && <p className="hint">Missing: {missing.join(", ")}</p>}
+          {error && (
+            <p className="hint" role="alert" style={{ color: "var(--status-fail)" }}>
+              {error}
+            </p>
+          )}
         </div>
       </aside>
-
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
     </div>
   );
 
   function renderDetails() {
     return (
       <section id="s-details" className="card sub-section">
-        <SectionHead n={2} title="Details" done={sections[1].done} current={currentIdx === 1} meta={`${detailsFilled} of 7 filled`} />
+        <SectionHead n={2} title="Details" done={sections[1].done} current={currentIdx === 1} meta={`${detailsFilled} of ${detailsTotal} filled`} />
         <div className="sub-grid">
+          <label className="field full">
+            <span className="label">Asset name</span>
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Spring balance transfer email" disabled={!!base} />
+            {base && <span className="hint">The name stays the same across versions.</span>}
+          </label>
           <label className="field">
             <span className="label">Product</span>
-            <select className="select" value={product} onChange={(e) => setProduct(e.target.value as Product)}>
+            <select className="select" value={productId} onChange={(e) => setProductId(e.target.value)} disabled={!!base}>
               <option value="">Choose product…</option>
-              {PRODUCTS.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.full}
+              {ref.products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {productLabel(p)}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
             <span className="label">Channel</span>
-            <select className="select" value={channel} onChange={(e) => setChannel(e.target.value)}>
+            <select className="select" value={channel} onChange={(e) => setChannel(e.target.value as Channel)} disabled={!!base}>
               <option value="">Choose channel…</option>
               {CHANNELS.map((c) => (
                 <option key={c}>{c}</option>
@@ -300,18 +447,29 @@ export function SubmitForm() {
           <div className="field full">
             <span className="label">Affiliate creative?</span>
             <div className="row">
-              <button type="button" className="toggle-field" onClick={() => setIsAffiliate(!isAffiliate)}>
+              <button type="button" className="toggle-field" onClick={() => setIsAffiliate(!isAffiliate)} disabled={!!lockedAffiliate || !!base}>
                 <span className="toggle" role="switch" aria-checked={isAffiliate} />
                 Yes, made by an affiliate
               </button>
-              <select className="select" style={{ flex: 1 }} value={affiliate} onChange={(e) => setAffiliate(e.target.value)} disabled={!isAffiliate} aria-label="Affiliate">
+              <select
+                className="select"
+                style={{ flex: 1 }}
+                value={affiliateId}
+                onChange={(e) => setAffiliateId(e.target.value)}
+                disabled={!isAffiliate || !!lockedAffiliate || !!base}
+                aria-label="Affiliate"
+              >
                 <option value="">Choose affiliate…</option>
-                {AFFILIATES.map((a) => (
-                  <option key={a}>{a}</option>
+                {ref.affiliates.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
                 ))}
               </select>
             </div>
-            <span className="hint">Affiliate assets need a paid-relationship disclosure.</span>
+            <span className="hint">
+              {lockedAffiliate ? "Your submissions are filed under your affiliate." : "Affiliate assets need a paid-relationship disclosure."}
+            </span>
           </div>
           <label className="field">
             <span className="label">Promo start</span>
@@ -319,13 +477,15 @@ export function SubmitForm() {
           </label>
           <label className="field">
             <span className="label">Promo end</span>
-            <input className="input" type="date" value={promoEnd} onChange={(e) => setPromoEnd(e.target.value)} />
+            <input className="input" type="date" value={promoEnd} min={promoStart || undefined} onChange={(e) => setPromoEnd(e.target.value)} />
             <span className="hint">You’ll be alerted 14 days before this date to pull the asset.</span>
           </label>
           <fieldset className="field full" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="label" style={{ marginBottom: 5 }}>Change type</legend>
+            <legend className="label" style={{ marginBottom: 5 }}>
+              Change type
+            </legend>
             <div className="radio-cards">
-              {CHANGE_TYPES.map((c) => (
+              {CHANGE_TYPES.filter((c) => (base ? c.key !== "new" : c.key === "new")).map((c) => (
                 <label key={c.key} className="radio-card">
                   <input type="radio" name="changeType" value={c.key} checked={changeType === c.key} onChange={() => setChangeType(c.key)} />
                   <span className="title">{c.title}</span>
@@ -335,8 +495,13 @@ export function SubmitForm() {
             </div>
           </fieldset>
           <label className="field full">
-            <span className="label">Change summary</span>
-            <textarea className="textarea" placeholder="What is this asset, and what changed since the last version?" value={summary} onChange={(e) => setSummary(e.target.value)} />
+            <span className="label">{base ? "What changed?" : "Summary"}</span>
+            <textarea
+              className="textarea"
+              placeholder={base ? "What did you change since the last version? Mention the reviewer comments you addressed." : "What is this asset and where will it run?"}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+            />
           </label>
         </div>
       </section>
@@ -349,7 +514,11 @@ function SectionHead({ n, title, done, current, meta }: { n: number; title: stri
     <div className="sub-section-head">
       <span className={`sub-num ${done ? "done" : ""} ${current ? "current" : ""}`}>{done ? "✓" : n}</span>
       <h2>{title}</h2>
-      {meta && <span className="small muted" style={{ marginLeft: "auto" }}>{meta}</span>}
+      {meta && (
+        <span className="small muted" style={{ marginLeft: "auto" }}>
+          {meta}
+        </span>
+      )}
     </div>
   );
 }
