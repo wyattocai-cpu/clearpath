@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, BellRing, Check, CheckCheck, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { MentionTextarea } from "@/components/mention-textarea";
+import { PersonPicker } from "@/components/person-picker";
 import { Avatar, Badge, DueTag, MentionText, NudgeMark, Person, Pill, RiskPill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
@@ -19,9 +21,6 @@ type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 
 const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
 const RISKS: Risk[] = ["High", "Standard", "Low"];
-
-/** Select value for the "Assign to me" shortcut (an option, not a user id). */
-const ASSIGN_ME = "__me";
 
 export function Workspace({ detail }: { detail: AssetDetail }) {
   const { asset, review, checklist, comments, versions, disclosures, audit, everVisited } = detail;
@@ -246,23 +245,15 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         <div className="ws-assignee">
           <span className="field-label">Assignee</span>
           {canTriage ? (
-            <select
-              className="select"
-              value={asset.assigneeId ?? ""}
-              onChange={(e) => {
-                const toMe = e.target.value === ASSIGN_ME;
-                run(() => updateTriage(review.id, { assigneeId: toMe ? me.id : e.target.value || null }), toMe ? "Assigned to you." : "Reassigned.");
-              }}
-              aria-label="Reassign"
-            >
-              <option value="">Unassigned</option>
-              {canTakeIt && asset.assigneeId !== me.id && <option value={ASSIGN_ME}>Assign to me</option>}
-              {reviewers.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.id === me.id ? `${u.name} (you)` : `${u.name}, ${roleName(u.roles[0])}`}
-                </option>
-              ))}
-            </select>
+            <PersonPicker
+              label="Assignee"
+              value={asset.assigneeId}
+              people={reviewers}
+              meId={me.id}
+              canTakeIt={canTakeIt}
+              disabled={pending}
+              onChange={(id, toMe) => run(() => updateTriage(review.id, { assigneeId: id }), toMe ? "Assigned to you." : id ? "Reassigned." : "Unassigned.")}
+            />
           ) : (
             <Person userId={asset.assigneeId} />
           )}
@@ -1069,7 +1060,7 @@ function CommentsTab({
             setFilter("open");
           }}
         >
-          <textarea className="textarea" placeholder="Add a comment… mention someone with @Full Name" value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <MentionTextarea placeholder="Add a comment… type @ to mention someone" ariaLabel="Comment" value={draft} onChange={setDraft} />
           <div className="row">
             {onMark && (
               <button type="button" className="btn sm ghost" onClick={onMark}>

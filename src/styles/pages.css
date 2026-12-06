@@ -1979,3 +1979,190 @@
     background: var(--accent);
   }
 }
+
+@layer components {
+  /* ---- Person picker (assignee) ---- */
+  .picker {
+    position: relative;
+  }
+  .picker-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 200px;
+    max-width: 280px;
+    height: var(--control-height);
+    padding: 0 var(--space-2) 0 6px;
+    border: var(--border-width) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+  }
+  .picker-trigger:hover:not(:disabled) {
+    border-color: var(--line-strong);
+  }
+  .picker-trigger:focus-visible,
+  .picker-trigger[aria-expanded="true"] {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  .picker-trigger:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .picker-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .picker-chev {
+    flex: none;
+    color: var(--ink-muted);
+    transition: rotate var(--dur-fast) var(--ease-out);
+  }
+  .picker-trigger[aria-expanded="true"] .picker-chev {
+    rotate: 180deg;
+  }
+  .picker-menu {
+    top: calc(100% + 4px);
+    right: 0;
+    width: 300px;
+    padding: 0;
+    overflow: hidden;
+  }
+  .picker-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 var(--space-3);
+    border-bottom: var(--border-width) solid var(--line);
+    color: var(--ink-muted);
+  }
+  .picker-search input {
+    flex: 1;
+    height: 36px;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--ink);
+  }
+  .picker-list {
+    max-height: 300px;
+    overflow-y: auto;
+    padding: var(--space-1);
+    list-style: none;
+  }
+  .picker-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px var(--space-2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .picker-option[data-active] {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+  .picker-option.divider-after {
+    margin-bottom: 5px;
+    position: relative;
+  }
+  .picker-option.divider-after::after {
+    content: "";
+    position: absolute;
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: -3px;
+    height: 1px;
+    background: var(--line);
+  }
+  .picker-option-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .picker-option-sub {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .picker-check {
+    flex: none;
+    color: var(--accent);
+  }
+  .picker-option-sub + .picker-check {
+    margin-left: 0;
+  }
+  .picker-option-name + .picker-check {
+    margin-left: auto;
+  }
+  .picker-icon {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    border-radius: var(--radius-pill);
+    border: var(--border-width) dashed var(--line-strong);
+    color: var(--ink-muted);
+  }
+  .picker-icon.accent {
+    border: 0;
+    color: var(--accent-ink);
+    background: var(--accent);
+  }
+  .accent-text {
+    color: var(--accent);
+  }
+  .picker-empty {
+    padding: var(--space-2);
+  }
+
+  /* ---- Mention autocomplete ---- */
+  .mention-field {
+    position: relative;
+  }
+  .mention-field > .textarea {
+    width: 100%;
+  }
+  /* The composer sits at the bottom of the panel, so suggestions open upward. */
+  .mention-menu {
+    bottom: calc(100% + 4px);
+    left: 0;
+    width: min(300px, 100%);
+    max-height: 260px;
+    overflow-y: auto;
+    list-style: none;
+    transform-origin: bottom left;
+  }
+  .mention-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 6px var(--space-2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .mention-option[aria-selected="true"] {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+  .mention-option-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .mention-option .muted {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+}
+@layer components {
+  .ws-compose > .mention-field {
+    align-self: stretch;
+  }
+}

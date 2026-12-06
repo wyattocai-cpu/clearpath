@@ -1,5 +1,6 @@
 "use server";
 
+import { findMentions } from "@/lib/mentions";
 import { refresh, revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
@@ -111,7 +112,7 @@ export async function addComment(input: {
 
   // @Full Name mentions → notifications (written by a DB trigger).
   const { data: people } = await supabase.from("profiles").select("id, full_name").eq("active", true);
-  const mentions = (people ?? []).filter((p) => body.includes(`@${p.full_name}`)).map((p) => p.id);
+  const mentions = findMentions(body, (people ?? []).map((p) => ({ id: p.id, name: p.full_name }))).map((p) => p.id);
 
   const { error } = await supabase.from("comments").insert({
     asset_id: input.assetId,

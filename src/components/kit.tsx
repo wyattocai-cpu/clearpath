@@ -4,6 +4,7 @@ import { BellRing } from "lucide-react";
 import { useMemo, useState } from "react";
 import { daysUntil, dueRelative, dueTone } from "@/lib/due";
 import { fmtDue } from "@/lib/data/map";
+import { mentionPattern } from "@/lib/mentions";
 
 import type { ReactNode } from "react";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -191,28 +192,24 @@ export function DueTag({ iso, compact = false }: { iso?: string | null; compact?
 }
 
 /**
- * Comment text with @Full Name mentions highlighted (the same match the server uses to notify).
+ * Comment text with @Full Name mentions highlighted (the same matcher the server uses to notify).
  * Mentions of the current user stand out more.
  */
 export function MentionText({ text }: { text: string }) {
   const dir = useDirectory();
   const me = useCurrentUser();
-  const pattern = useMemo(() => {
-    // Longest names first, so "@Ana Brennan-Lee" isn't cut short by "@Ana Brennan".
-    const names = dir.list.map((u) => u.name).filter(Boolean).sort((a, b) => b.length - a.length);
-    if (!names.length) return null;
-    return new RegExp(`@(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
-  }, [dir.list]);
+  const pattern = useMemo(() => mentionPattern(dir.list), [dir.list]);
   if (!pattern || !text.includes("@")) return <>{text}</>;
+  const byName = new Map(dir.list.map((u) => [u.name.trim().toLowerCase(), u]));
   const parts: ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(pattern)) {
     const at = m.index ?? 0;
     if (at > last) parts.push(text.slice(last, at));
-    const person = dir.list.find((u) => u.name === m[1]);
+    const person = byName.get(m[1].toLowerCase());
     parts.push(
       <span key={at} className={`mention${person?.id === me.id ? " me" : ""}`} title={person?.email}>
-        {m[0]}
+        @{person?.name ?? m[1]}
       </span>,
     );
     last = at + m[0].length;
