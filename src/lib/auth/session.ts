@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { PermState, RoleKey } from "@/lib/mock-data";
+import type { PermState, RoleKey } from "@/lib/domain";
 
 /** DB enum → UI role key. */
 export const ROLE_KEY: Record<string, RoleKey> = {

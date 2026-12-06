@@ -6,20 +6,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, BellRing, CalendarClock, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
 import { Avatar, Badge, DueTag, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { dueThisWeek } from "@/lib/due";
-import { useCurrentUser, useDirectory } from "@/components/user-context";
+import { useCatalog, useCurrentUser, useDirectory } from "@/components/user-context";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
 import {
   BOARD_STAGES,
   CHANNELS,
-  PRODUCTS,
   type Asset,
   type Risk,
   type Stage,
   formatAge,
   isStuck,
   stageLabel,
-} from "@/lib/mock-data";
+} from "@/lib/domain";
 import { useStored } from "@/lib/use-stored";
 
 type TileKey = "mine" | "revision" | "escalated" | "stuck" | "promos";
@@ -56,6 +55,8 @@ export function QueueView({ assets }: { assets: Asset[] }) {
   /** Assets still moving through review, plus published ones whose promo is ending (Locked / Published / Expired live in the Library). */
   const ACTIVE = useMemo(() => assets.filter((a) => BOARD_STAGES.includes(a.stage) || a.promoExpiring), [assets]);
   const currentUser = useCurrentUser();
+  const catalog = useCatalog();
+  const productOptions = [...new Set(catalog.products.map((p) => p.label))];
   const router = useRouter();
   const [view, setView] = useStored<"table" | "board">("cp.queue.view", "table");
   const [tile, setTile] = useState<TileKey | null>(null);
@@ -162,7 +163,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
           </button>
         </div>
         <FilterInput value={query} onChange={setQuery} className="q-filter" placeholder="Filter: assignee:me risk:high submitter:dana…" label="Filter the queue" />
-        <FilterChip label="Product" value={product} options={PRODUCTS.map((p) => p.key)} onChange={setProduct} />
+        <FilterChip label="Product" value={product} options={productOptions} onChange={setProduct} />
         <FilterChip label="Channel" value={channel} options={[...CHANNELS]} onChange={setChannel} />
         {view === "table" && (
           <FilterChip

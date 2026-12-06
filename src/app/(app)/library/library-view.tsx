@@ -7,22 +7,17 @@ import { Download, LayoutGrid, List, X } from "lucide-react";
 import { Badge, DueTag, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
-import { useCurrentUser, useDirectory } from "@/components/user-context";
+import { useCatalog, useCurrentUser, useDirectory } from "@/components/user-context";
+import { getAssetHistory, type AssetHistory } from "@/lib/actions/history";
 import {
-  AFFILIATES,
   CHANNELS,
-  PRODUCTS,
   type Asset,
   type LibraryStatus,
-  auditFor,
   libraryStatus,
-  updatedISO,
-  versionsFor,
-} from "@/lib/mock-data";
+} from "@/lib/domain";
 import { useStored } from "@/lib/use-stored";
 
 const STATUSES: LibraryStatus[] = ["In review", "Approved", "Published", "Expired"];
-const AFFILIATE_OPTS = ["Clearpath only", ...AFFILIATES];
 
 type FilterKey = "product" | "channel" | "status" | "affiliate";
 
@@ -30,10 +25,13 @@ const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 const affiliateOf = (a: Asset) => a.affiliate ?? "Clearpath only";
+/** The current version's date (yyyy-mm-dd), for date filters and sorting. */
+const updatedISO = (a: Asset) => a.updatedAt ?? "";
 
 export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
   const router = useRouter();
   const pathname = usePathname();
+  const catalog = useCatalog();
   const params = useSearchParams();
   const [layout, setLayout] = useStored<"grid" | "list">("cp.library.layout", "grid");
   const [sort, setSort] = useState<"updated" | "name">("updated");
@@ -90,10 +88,10 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
   const closeDrawer = () => update((p) => p.delete("asset"));
 
   const groups: { key: FilterKey; label: string; options: string[]; value: (a: Asset) => string }[] = [
-    { key: "product", label: "Product", options: PRODUCTS.map((p) => p.key), value: (a) => a.product },
+    { key: "product", label: "Product", options: [...new Set(catalog.products.map((p) => p.label))], value: (a) => a.product },
     { key: "channel", label: "Channel", options: CHANNELS.filter((c) => ASSETS.some((a) => a.channel === c)), value: (a) => a.channel },
     { key: "status", label: "Status", options: STATUSES, value: (a) => libraryStatus(a.stage) },
-    { key: "affiliate", label: "Affiliate", options: AFFILIATE_OPTS, value: affiliateOf },
+    { key: "affiliate", label: "Affiliate", options: ["Clearpath only", ...catalog.affiliates.map((a) => a.name)], value: affiliateOf },
   ];
 
   return (
@@ -253,14 +251,22 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
   const currentUser = useCurrentUser();
   const dir = useDirectory();
   const [tab, setTab] = useState<"details" | "versions" | "audit">("details");
-  const [exported, setExported] = useState(false);
+  // Versions and audit trail, loaded from the database when the drawer opens.
+  const [history, setHistory] = useState<{ code: string; data: AssetHistory | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void getAssetHistory(asset.id).then((data) => live && setHistory({ code: asset.id, data }));
+    return () => {
+      live = false;
+    };
+  }, [asset.id]);
+  const loaded = history?.code === asset.id ? history.data : undefined;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const versions = versionsFor(asset);
-  const product = PRODUCTS.find((p) => p.key === asset.product)?.full;
+  const product = asset.productName ? `${asset.product} — ${asset.productName}` : asset.product;
 
   return (
     <>
@@ -335,16 +341,17 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
           )}
           {tab === "versions" && (
             <ul className="events">
-              {versions.map((v) => (
+              {loaded === undefined && <li className="muted">Loading…</li>}
+              {loaded?.versions.map((v) => (
                 <li key={v.version}>
-                  <time>{v.date}</time>
+                  <time>{v.at}</time>
                   <div>
                     <div className="row">
                       <Badge>v{v.version}</Badge>
                       <Pill tone={v.tone}>{v.outcome}</Pill>
                     </div>
                     <div style={{ marginTop: 3 }}>
-                      <span className="actor">{v.by}</span> {v.summary && <span className="role">· {v.summary}</span>}
+                      <span className="actor">{dir.get(v.byId)?.name ?? "—"}</span> {v.summary && <span className="role">· {v.summary}</span>}
                     </div>
                   </div>
                 </li>
@@ -353,14 +360,17 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
           )}
           {tab === "audit" && (
             <ul className="events">
-              {auditFor(asset).map((e, i) => (
-                <li key={i}>
+              {loaded === undefined && <li className="muted">Loading…</li>}
+              {loaded && !loaded.audit && <li className="muted">Your role can’t read the audit trail.</li>}
+              {loaded?.audit?.length === 0 && <li className="muted">No events yet.</li>}
+              {loaded?.audit?.map((e) => (
+                <li key={e.id}>
                   <time>{e.at}</time>
                   <div>
-                    <span className="actor">{dir.get(e.actorId)?.name}</span>
+                    <span className="actor">{e.actorId ? dir.get(e.actorId)?.name ?? "—" : "System"}</span>
                     <div className="row" style={{ marginTop: 2 }}>
                       <code>{e.action}</code>
-                      {e.code && <code className="muted">{e.code}</code>}
+                      {e.target && <code className="muted">{e.target}</code>}
                       {e.version && <Badge>v{e.version}</Badge>}
                     </div>
                   </div>
@@ -374,9 +384,9 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
             Open in workspace
           </Link>
           {currentUser.can("audit.export") !== "off" && (
-            <button type="button" className="btn" onClick={() => setExported(true)}>
-              <Download size={13} /> {exported ? "Exported ✓" : "Export audit trail"}
-            </button>
+            <a href={`/api/audit/${asset.id}`} className="btn" download>
+              <Download size={13} /> Export audit trail
+            </a>
           )}
         </div>
       </aside>

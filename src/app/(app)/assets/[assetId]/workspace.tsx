@@ -9,7 +9,7 @@ import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
-import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/mock-data";
+import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/domain";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
 import { type Area, Markup } from "./markup";
 

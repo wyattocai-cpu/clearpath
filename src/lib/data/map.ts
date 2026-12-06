@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
-import type { Asset, Channel, Product, Risk, Stage } from "@/lib/mock-data";
+import type { Asset, Channel, Product, Risk, Stage } from "@/lib/domain";
 
 type DB = Database["public"];
 export type QueueRow = DB["Views"]["asset_queue"]["Row"];
@@ -99,6 +99,8 @@ export function assetFromRow(r: QueueRow, affiliateName: Map<string, string>, no
     id: r.code!,
     name: r.title!,
     product: PRODUCT_FROM_DB[r.product_category as DbCategory],
+    productName: r.product_name ?? "",
+    stuck: !!r.is_stuck,
     channel: CHANNEL_FROM_DB[r.channel as DbChannel],
     stage,
     assigneeId: r.assignee_id,
@@ -110,7 +112,7 @@ export function assetFromRow(r: QueueRow, affiliateName: Map<string, string>, no
     version: r.version ?? 1,
     updated: fmtUpdated(r.version_created_at, now),
     updatedAt: r.version_created_at ? isoDate(new Date(r.version_created_at)) : undefined,
-    affiliate: (r.affiliate_id ? affiliateName.get(r.affiliate_id) ?? null : null) as Asset["affiliate"],
+    affiliate: r.affiliate_id ? affiliateName.get(r.affiliate_id) ?? null : null,
     headline: r.title!,
     dark: hash(r.code!) % 2 === 0,
     promo: r.promo_start || r.promo_end ? { start: fmtLongDate(r.promo_start), end: fmtLongDate(r.promo_end) } : null,

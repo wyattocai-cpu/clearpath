@@ -8,7 +8,7 @@ import { useCurrentUser } from "@/components/user-context";
 import { runAiPrecheck, type PrecheckItem } from "@/lib/actions/precheck";
 import { finishSubmission, startSubmission } from "@/lib/actions/submit";
 import { CHANNEL_FROM_DB, CHANNEL_TO_DB, PRODUCT_FROM_DB, type DbCategory, type DbChannel } from "@/lib/data/map";
-import { CHANNELS, type Channel, type Risk } from "@/lib/mock-data";
+import { CHANNELS, type Channel, type Risk } from "@/lib/domain";
 import { createClient } from "@/lib/supabase/client";
 
 type Kind = {

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { listAssets } from "@/lib/data/queries";
-import { isSubmitterOnly } from "@/lib/mock-data";
+import { isSubmitterOnly } from "@/lib/domain";
 import { QueueView } from "./queue-view";
 
 export default async function QueuePage() {

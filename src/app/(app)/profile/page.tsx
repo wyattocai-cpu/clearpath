@@ -5,9 +5,9 @@ import { LogOut } from "lucide-react";
 import { Avatar, Pill } from "@/components/kit";
 import { getSessionUser } from "@/lib/auth/session";
 import { signOut } from "@/lib/auth/actions";
-import { listAssets } from "@/lib/data/queries";
+import { listAssets, listPermissions } from "@/lib/data/queries";
 import { createClient } from "@/lib/supabase/server";
-import { BOARD_STAGES, PERMISSIONS, ROLES, type PermState, roleName } from "@/lib/mock-data";
+import { BOARD_STAGES, PERM_GROUPS, ROLES, type PermState, roleName } from "@/lib/domain";
 
 export const metadata: Metadata = { title: "Profile · Clearpath" };
 
@@ -16,15 +16,15 @@ const STATE: Record<PermState, { label: string; tone: "pass" | "accent" | "plain
   own: { label: "Own / assigned only", tone: "accent" },
   off: { label: "Not allowed", tone: "plain" },
 };
-const GROUPS = ["Assets", "Review", "Audit & admin"] as const;
 
 export default async function ProfilePage() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/profile");
   const supabase = await createClient();
-  const [{ data: profile }, assets] = await Promise.all([
+  const [{ data: profile }, assets, permissions] = await Promise.all([
     supabase.from("profiles").select("created_at, last_active_at, affiliates(name)").eq("id", user.id).single(),
     listAssets(),
+    listPermissions(),
   ]);
   const owned = assets.filter((a) => a.ownerId === user.id);
   const assigned = assets.filter((a) => a.assigneeId === user.id && BOARD_STAGES.includes(a.stage));
@@ -90,11 +90,11 @@ export default async function ProfilePage() {
             From your role{user.roles.length > 1 ? "s" : ""}: {user.roles.map((r) => ROLES.find((x) => x.key === r)?.name).join(", ")}. Only admins can change these.
           </span>
         </div>
-        {GROUPS.map((g) => (
+        {PERM_GROUPS.map((g) => (
           <div key={g} className="profile-perm-group">
             <div className="label">{g}</div>
             <ul>
-              {PERMISSIONS.filter((p) => p.group === g).map((p) => {
+              {permissions.filter((p) => p.group === g).map((p) => {
                 const st = STATE[user.perms[p.key] ?? "off"];
                 return (
                   <li key={p.key} className={user.perms[p.key] && user.perms[p.key] !== "off" ? "" : "muted"}>

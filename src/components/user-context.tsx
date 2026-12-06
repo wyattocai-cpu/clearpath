@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import type { PermState, RoleKey } from "@/lib/mock-data";
+import type { PermState, RoleKey } from "@/lib/domain";
+import type { Catalog } from "@/lib/data/queries";
 
 export type CurrentUser = {
   id: string;
@@ -20,8 +21,19 @@ type Directory = { list: Person[]; get: (id: string | null | undefined) => Perso
 
 const Ctx = createContext<CurrentUser | null>(null);
 const DirCtx = createContext<Directory>({ list: [], get: () => undefined });
+const CatalogCtx = createContext<Catalog>({ products: [], affiliates: [] });
 
-export function UserProvider({ user, users = [], children }: { user: UserData; users?: Person[]; children: ReactNode }) {
+export function UserProvider({
+  user,
+  users = [],
+  catalog = { products: [], affiliates: [] },
+  children,
+}: {
+  user: UserData;
+  users?: Person[];
+  catalog?: Catalog;
+  children: ReactNode;
+}) {
   const value = useMemo<CurrentUser>(
     () => ({
       ...user,
@@ -36,9 +48,16 @@ export function UserProvider({ user, users = [], children }: { user: UserData; u
   }, [users]);
   return (
     <Ctx.Provider value={value}>
-      <DirCtx.Provider value={dir}>{children}</DirCtx.Provider>
+      <DirCtx.Provider value={dir}>
+        <CatalogCtx.Provider value={catalog}>{children}</CatalogCtx.Provider>
+      </DirCtx.Provider>
     </Ctx.Provider>
   );
+}
+
+/** Active products and affiliates, from the database. */
+export function useCatalog(): Catalog {
+  return useContext(CatalogCtx);
 }
 
 /** Everyone in the org, for names and avatars. */

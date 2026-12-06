@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Asset, CheckResult, PillTone, Stage } from "@/lib/mock-data";
-import { stageLabel, stageTone } from "@/lib/mock-data";
+import type { Asset, CheckResult, PillTone, Stage } from "@/lib/domain";
+import { stageLabel, stageTone } from "@/lib/domain";
 import { listAssets } from "./queries";
 import { type DbCategory, type DbChannel, type DbStage, PRODUCT_TO_DB, CHANNEL_TO_DB, STAGE_FROM_DB, fmtUpdated } from "./map";
 

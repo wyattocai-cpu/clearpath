@@ -5,21 +5,30 @@ import { Info, Lock, Plus, Search } from "lucide-react";
 import { Avatar, Pill } from "@/components/kit";
 import { savePermissions, setUserActive } from "@/lib/actions/admin";
 import type { DirectoryUser } from "@/lib/data/queries";
-import { FIXED_RULES, PERMISSIONS, ROLES, type PermState, type RoleKey, roleName } from "@/lib/mock-data";
+import { PERM_GROUPS, ROLES, type PermState, type Permission, type RoleKey, roleName } from "@/lib/domain";
 
 const NEXT: Record<PermState, PermState> = { off: "on", on: "own", own: "off" };
 const STATE_LABEL: Record<PermState, string> = { on: "Allowed", own: "Own / assigned only", off: "Not allowed" };
-const GROUPS = ["Assets", "Review", "Audit & admin"] as const;
+/** What the database enforces regardless of the matrix (triggers and policies in the core schema). */
+const SYSTEM_RULES = [
+  "Publishing requires a locked asset with final sign-off.",
+  "Separation of duties: nobody reviews or approves an asset they submitted.",
+  "Locked versions are read-only; changes create a new version.",
+  "The audit trail is append-only and written by the system.",
+  "Every permission change is itself recorded in the audit trail.",
+];
 
 export type Matrix = Record<string, Record<RoleKey, PermState>>;
 
 export function PermissionsView({
+  permissions: PERMISSIONS,
   matrix: saved,
   locked: LOCKED_CELLS,
   lastChanged,
   users,
   isAdmin,
 }: {
+  permissions: Permission[];
   matrix: Matrix;
   locked: Record<string, string>;
   lastChanged: string | null;
@@ -113,7 +122,7 @@ export function PermissionsView({
                   </tr>
                 </thead>
                 <tbody>
-                  {GROUPS.map((g) => (
+                  {PERM_GROUPS.map((g) => (
                     <Fragment key={g}>
                       <tr className="perm-group">
                         <td colSpan={ROLES.length + 1} className="label">
@@ -162,8 +171,11 @@ export function PermissionsView({
               <span className="small muted">Enforced by the system, not editable</span>
             </div>
             <ul>
-              {FIXED_RULES.map((r) => (
+              {SYSTEM_RULES.map((r) => (
                 <li key={r}>{r}</li>
+              ))}
+              {[...new Set(Object.values(LOCKED_CELLS))].map((reason) => (
+                <li key={reason}>{reason}.</li>
               ))}
             </ul>
           </section>

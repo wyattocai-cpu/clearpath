@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { StagePill } from "@/components/kit";
 import { useCurrentUser } from "@/components/user-context";
-import type { Stage } from "@/lib/mock-data";
+import type { Stage } from "@/lib/domain";
 import { useStored } from "@/lib/use-stored";
 
 export type AssetIndexItem = { id: string; name: string; stage: Stage; product: string; channel: string };

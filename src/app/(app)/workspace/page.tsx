@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { listAssets } from "@/lib/data/queries";
 import { getSessionUser } from "@/lib/auth/session";
-import { isSubmitterOnly } from "@/lib/mock-data";
+import { isSubmitterOnly } from "@/lib/domain";
 import { WorkspaceHome } from "./workspace-home";
 
 export const metadata: Metadata = { title: "Workspace · Clearpath" };

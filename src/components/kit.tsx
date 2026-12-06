@@ -16,7 +16,7 @@ import {
   riskTone,
   stageLabel,
   stageTone,
-} from "@/lib/mock-data";
+} from "@/lib/domain";
 
 export function Pill({ tone = "plain", children }: { tone?: PillTone; children: ReactNode }) {
   return <span className={`pill ${tone}`}>{children}</span>;

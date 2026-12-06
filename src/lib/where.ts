@@ -1,4 +1,4 @@
-import type { Asset } from "@/lib/mock-data";
+import type { Asset } from "@/lib/domain";
 
 const ACTIVE = ["submitted", "triage", "checklist", "escalation", "principal"] as const;
 

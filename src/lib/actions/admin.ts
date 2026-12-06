@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
-import type { PermState, RoleKey } from "@/lib/mock-data";
+import type { PermState, RoleKey } from "@/lib/domain";
 import type { ActionResult } from "./review";
 
 type DbRole = Database["public"]["Enums"]["app_role"];

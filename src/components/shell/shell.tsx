@@ -23,7 +23,7 @@ import { signOut } from "@/lib/auth/actions";
 import { APP_NAME } from "@/lib/current-user";
 import { markNotificationsRead } from "@/lib/actions/notifications";
 import type { NotificationItem } from "@/lib/data/queries";
-import { isSubmitterOnly, roleName } from "@/lib/mock-data";
+import { isSubmitterOnly, roleName } from "@/lib/domain";
 import { useStored } from "@/lib/use-stored";
 import { LogoMark } from "@/components/logo-mark";
 
@@ -65,11 +65,14 @@ export function Shell({
   children,
   queueCount,
   notifications = [],
+  unreadCount,
   assets = [],
 }: {
   children: ReactNode;
   queueCount?: number;
   notifications?: NotificationItem[];
+  /** Total unread (the list only holds the latest few). */
+  unreadCount?: number;
   assets?: AssetIndexItem[];
 }) {
   const me = useCurrentUser();
@@ -140,7 +143,7 @@ export function Shell({
       <header className="shell-topbar">
         <TopbarTitle pathname={pathname} assetNames={assetNames} />
         <GlobalSearch />
-        <Notifications items={notifications} />
+        <Notifications items={notifications} unreadTotal={unreadCount} />
       </header>
 
       <main className="shell-main">{children}</main>
@@ -195,8 +198,8 @@ function GlobalSearch() {
   );
 }
 
-function Notifications({ items }: { items: NotificationItem[] }) {
-  const unread = items.filter((n) => !n.read).length;
+function Notifications({ items, unreadTotal }: { items: NotificationItem[]; unreadTotal?: number }) {
+  const unread = unreadTotal ?? items.filter((n) => !n.read).length;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

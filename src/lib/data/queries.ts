@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { RoleKey } from "@/lib/mock-data";
+import { PERM_GROUP_FROM_DB, type Permission, type RoleKey } from "@/lib/domain";
+import { PRODUCT_FROM_DB } from "./map";
 import { ROLE_KEY } from "@/lib/auth/session";
 import { assetFromRow } from "./map";
 
@@ -62,4 +63,38 @@ export const listNotifications = cache(async (): Promise<NotificationItem[]> => 
     read: !!n.read_at,
     createdAt: n.created_at,
   }));
+});
+
+export type Catalog = {
+  /** Active products, with their category's display label. */
+  products: { id: string; name: string; label: string }[];
+  /** Active affiliate partners. */
+  affiliates: { id: string; name: string }[];
+};
+
+/** Products and affiliates, for filters and labels. */
+export const listCatalog = cache(async (): Promise<Catalog> => {
+  const supabase = await createClient();
+  const [{ data: products }, { data: affiliates }] = await Promise.all([
+    supabase.from("products").select("id, name, category").eq("active", true).order("category"),
+    supabase.from("affiliates").select("id, name").eq("active", true).order("name"),
+  ]);
+  return {
+    products: (products ?? []).map((p) => ({ id: p.id, name: p.name, label: PRODUCT_FROM_DB[p.category] })),
+    affiliates: affiliates ?? [],
+  };
+});
+
+/** The permissions catalogue, in display order. */
+export const listPermissions = cache(async (): Promise<Permission[]> => {
+  const supabase = await createClient();
+  const { data } = await supabase.from("permissions").select("key, name, grp, sort_order").order("sort_order");
+  return (data ?? []).map((p) => ({ key: p.key, name: p.name, group: PERM_GROUP_FROM_DB[p.grp] ?? "Assets" }));
+});
+
+/** Unread notifications for the signed-in user (RLS scopes to their own), counted in full. */
+export const countUnreadNotifications = cache(async (): Promise<number> => {
+  const supabase = await createClient();
+  const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  return count ?? 0;
 });

@@ -13,11 +13,14 @@
  * free text with a wildcard must match a whole word (bal*, *back).
  */
 import { daysUntil } from "@/lib/due";
-import { AFFILIATES, CHANNELS, PRODUCTS, type Asset, type Stage, stageLabel } from "@/lib/mock-data";
+import { CHANNELS, type Asset, type Stage, stageLabel } from "@/lib/domain";
 
 export type QueryContext = {
   me: string;
   people: { id: string; name: string }[];
+  /** Product category labels and affiliate names, from the database. */
+  products: string[];
+  affiliates: string[];
 };
 
 type Field = {
@@ -43,10 +46,10 @@ export const FIELDS: Field[] = [
   { key: "assignee", aliases: ["assigned", "reviewer"], hint: "Currently assigned to", values: peopleValues, get: (a, c) => [personName(a.assigneeId, c)], person: true },
   { key: "owner", aliases: ["createdby"], hint: "Owns the asset", values: peopleValues, get: (a, c) => [personName(a.ownerId, c)], person: true },
   { key: "stage", aliases: ["status"], hint: "Workflow stage", values: () => STAGE_VALUES.map(stageLabel), get: (a) => [stageLabel(a.stage), a.stage] },
-  { key: "product", aliases: [], hint: "Product", values: () => PRODUCTS.map((p) => p.key), get: (a) => [a.product] },
+  { key: "product", aliases: [], hint: "Product", values: (c) => c.products, get: (a) => [a.product] },
   { key: "channel", aliases: [], hint: "Channel", values: () => [...CHANNELS], get: (a) => [a.channel] },
   { key: "risk", aliases: ["tier"], hint: "Risk tier", values: () => ["High", "Standard", "Low"], get: (a) => [a.risk] },
-  { key: "affiliate", aliases: ["partner"], hint: "Affiliate partner", values: () => ["none", ...AFFILIATES], get: (a) => [a.affiliate] },
+  { key: "affiliate", aliases: ["partner"], hint: "Affiliate partner", values: (c) => ["none", ...c.affiliates], get: (a) => [a.affiliate] },
   {
     key: "due",
     aliases: ["deadline"],

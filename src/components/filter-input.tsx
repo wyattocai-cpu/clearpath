@@ -2,13 +2,22 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { useCurrentUser, useDirectory } from "@/components/user-context";
+import { useCatalog, useCurrentUser, useDirectory } from "@/components/user-context";
 import { type QueryContext, joinChips, parseQuery, splitChips, suggest } from "@/lib/filter-query";
 
 export function useQueryContext(): QueryContext {
   const me = useCurrentUser();
   const dir = useDirectory();
-  return useMemo(() => ({ me: me.id, people: dir.list.map((p) => ({ id: p.id, name: p.name })) }), [me.id, dir.list]);
+  const catalog = useCatalog();
+  return useMemo(
+    () => ({
+      me: me.id,
+      people: dir.list.map((p) => ({ id: p.id, name: p.name })),
+      products: [...new Set(catalog.products.map((p) => p.label))],
+      affiliates: catalog.affiliates.map((a) => a.name),
+    }),
+    [me.id, dir.list, catalog],
+  );
 }
 
 /** Search box that understands `field:value` terms and suggests fields and values as you type. */

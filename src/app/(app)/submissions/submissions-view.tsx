@@ -9,7 +9,7 @@ import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { useDirectory } from "@/components/user-context";
 import { nudgeReview } from "@/lib/actions/review";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
-import { type Asset, formatAge, isStuck } from "@/lib/mock-data";
+import { type Asset, formatAge, isStuck } from "@/lib/domain";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
 
 type TileKey = "changes" | "review" | "approved" | "past";

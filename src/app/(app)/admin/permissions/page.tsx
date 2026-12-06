@@ -2,18 +2,19 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { ROLE_KEY, SCOPE_STATE } from "@/lib/auth/session";
-import { listUsers } from "@/lib/data/queries";
+import { listPermissions, listUsers } from "@/lib/data/queries";
 import { createClient } from "@/lib/supabase/server";
-import { PERMISSIONS, ROLES, type PermState, type RoleKey } from "@/lib/mock-data";
+import { ROLES, type PermState, type RoleKey } from "@/lib/domain";
 import { PermissionsView, type Matrix } from "./permissions-view";
 
 export const metadata: Metadata = { title: "Permissions · Clearpath" };
 
 export default async function PermissionsPage() {
   const supabase = await createClient();
-  const [user, users, { data: rows }, { data: rules }] = await Promise.all([
+  const [user, users, permissions, { data: rows }, { data: rules }] = await Promise.all([
     getSessionUser(),
     listUsers(),
+    listPermissions(),
     supabase.from("role_permissions").select("role, permission_key, scope, updated_at, updated_by"),
     supabase.from("fixed_permission_rules").select("role, permission_key, reason"),
   ]);
@@ -22,7 +23,7 @@ export default async function PermissionsPage() {
   if (user?.perms["admin.permissions"] !== "on") redirect("/profile");
 
   const matrix: Matrix = Object.fromEntries(
-    PERMISSIONS.map((p) => [p.key, Object.fromEntries(ROLES.map((r) => [r.key, "off" as PermState])) as Record<RoleKey, PermState>]),
+    permissions.map((p) => [p.key, Object.fromEntries(ROLES.map((r) => [r.key, "off" as PermState])) as Record<RoleKey, PermState>]),
   );
   for (const r of rows ?? []) {
     const role = ROLE_KEY[r.role];
@@ -39,6 +40,7 @@ export default async function PermissionsPage() {
   return (
     <PermissionsView
       key={latest?.updated_at ?? "initial"}
+      permissions={permissions}
       matrix={matrix}
       locked={locked}
       lastChanged={lastChanged}
