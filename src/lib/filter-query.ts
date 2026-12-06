@@ -7,6 +7,10 @@
  *
  * Values are matched case-insensitively by "contains". A comma means OR, a
  * leading "-" negates the term, and quotes allow spaces.
+ *
+ * Wildcards: "*" matches any run of characters and "?" one character. A value
+ * with a wildcard must match the whole field value (id:AST-20*, approver:*brennan);
+ * free text with a wildcard must match a whole word (bal*, *back).
  */
 import { daysUntil } from "@/lib/due";
 import { AFFILIATES, CHANNELS, PRODUCTS, type Asset, type Stage, stageLabel } from "@/lib/mock-data";
@@ -91,12 +95,30 @@ export function parseQuery(q: string): ParsedQuery {
   return out;
 }
 
+const hasWildcard = (v: string) => /[*?]/.test(v);
+const globCache = new Map<string, RegExp>();
+/** "*" → any characters, "?" → one character; anchored, case-insensitive. */
+export function glob(pattern: string): RegExp {
+  let re = globCache.get(pattern);
+  if (!re) {
+    const body = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+    re = new RegExp(`^${body}$`, "i");
+    globCache.set(pattern, re);
+  }
+  return re;
+}
+
+/** Contains-match, or whole-value glob match when the value has a wildcard. */
+function valueMatches(have: string, want: string): boolean {
+  return hasWildcard(want) ? glob(want).test(have) : have.toLowerCase().includes(want);
+}
+
 function termMatches(t: Term, a: Asset, ctx: QueryContext): boolean {
   const have = t.field.get(a, ctx);
   const hit = t.values.some((v) => {
     if (t.field.person && v === "me") return have[0] === personName(ctx.me, ctx);
     if (v === "none" || v === "unassigned") return have.every((h) => !h);
-    return have.some((h) => h?.toLowerCase().includes(v));
+    return have.some((h) => !!h && valueMatches(h, v));
   });
   return t.negate ? !hit : hit;
 }
@@ -105,7 +127,8 @@ export function matchesQuery(a: Asset, q: ParsedQuery, ctx: QueryContext): boole
   if (!q.terms.every((t) => termMatches(t, a, ctx))) return false;
   if (!q.text.length) return true;
   const hay = `${a.name} ${a.id} ${a.headline} ${a.product} ${a.channel} ${a.affiliate ?? ""}`.toLowerCase();
-  return q.text.every((w) => hay.includes(w));
+  const words = hay.split(/[\s,·—–()"“”]+/).filter(Boolean);
+  return q.text.every((w) => (hasWildcard(w) ? words.some((x) => glob(w).test(x)) : hay.includes(w)));
 }
 
 /* ---------------- Chips ---------------- */
@@ -170,7 +193,7 @@ export function suggest(q: string, cursor: number, ctx: QueryContext): { from: n
     const partial = unquote(raw.slice(lastComma + 1)).toLowerCase();
     const items = field
       .values(ctx)
-      .filter((v) => v.toLowerCase().includes(partial) && v.toLowerCase() !== partial)
+      .filter((v) => (hasWildcard(partial) ? glob(`${partial}*`).test(v) : v.toLowerCase().includes(partial)) && v.toLowerCase() !== partial)
       .slice(0, 8)
       .map((v) => {
         const val = /\s/.test(v) ? `"${v}"` : v;
