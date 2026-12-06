@@ -663,11 +663,16 @@
     padding: var(--space-3) 0;
     border-bottom: var(--border-width) solid var(--line);
   }
+  /* The legend floats so it lays out like a normal heading inside the fieldset;
+     every row after it clears the float (otherwise the first row is pushed sideways). */
   .lib-group legend {
     padding: 0;
     margin-bottom: 4px;
     float: left;
     width: 100%;
+  }
+  .lib-group legend ~ * {
+    clear: both;
   }
   .lib-dates {
     clear: both;
