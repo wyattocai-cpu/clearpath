@@ -357,7 +357,7 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                 >
                   <Thumb asset={a} />
                   <div className="name">{a.name}</div>
-                  <div className="sub">
+                  <div className="card-meta">
                     <div>
                       {a.product} · {a.channel}
                     </div>

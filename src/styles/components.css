@@ -1105,7 +1105,8 @@
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .board-card .sub {
+  /* (Not ".sub": that's the New Submission page layout.) */
+  .board-card .card-meta {
     grid-column: 1 / -1;
     color: var(--ink-muted);
     font-size: var(--size-small);
