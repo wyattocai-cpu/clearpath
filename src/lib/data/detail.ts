@@ -12,6 +12,8 @@ export type ChecklistItem = {
   result: CheckResult;
   note: string | null;
   completedBy: string | null;
+  /** Version this result was carried over from on resubmission, until a reviewer sets it. */
+  carriedFrom: number | null;
   /** AI pre-check verdict for this item, its finding, the submitter's override reason, and the known pitfall it matched. */
   ai: { verdict: "ok" | "flagged" | "unsure"; finding: string | null; override: string | null; pitfall: string | null } | null;
   /** Open pitfalls for this checklist item (pending ones only for people who can propose or approve). */
@@ -126,7 +128,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       .single(),
     supabase
       .from("review_checklist_items")
-      .select("id, template_item_id, code, regulation, title, guidance, result, note, completed_by, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
+      .select("id, template_item_id, code, regulation, title, guidance, result, note, completed_by, carried_from, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
       .eq("review_id", asset.reviewId)
       .order("sort_order"),
     supabase
@@ -186,6 +188,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       result: it.result,
       note: it.note,
       completedBy: it.completed_by,
+      carriedFrom: it.carried_from,
       ai: it.ai_verdict
         ? { verdict: it.ai_verdict, finding: it.ai_finding, override: it.ai_override, pitfall: pitfallTitle.get(aiPitfall.get(it.code) ?? "") ?? null }
         : null,

@@ -493,14 +493,14 @@ isOneToOne: false
                   ]
                 },"review_checklist_items": {
                   Row: {
-                    "ai_finding": string | null,"ai_override": string | null,"ai_verdict": Database["public"]['Enums']["ai_verdict"] | null,"code": string,"completed_at": string | null,"completed_by": string | null,"guidance": string,"id": string,"note": string | null,"regulation": string,"result": Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
+                    "ai_finding": string | null,"ai_override": string | null,"ai_verdict": Database["public"]['Enums']["ai_verdict"] | null,"carried_from": number | null,"code": string,"completed_at": string | null,"completed_by": string | null,"guidance": string,"id": string,"note": string | null,"regulation": string,"result": Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"code": string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance": string,"id"?: string,"note"?: string | null,"regulation": string,"result"?: Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
+                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"carried_from"?: number | null,"code": string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance": string,"id"?: string,"note"?: string | null,"regulation": string,"result"?: Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
                   }
                   Update: {
-                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"code"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance"?: string,"id"?: string,"note"?: string | null,"regulation"?: string,"result"?: Database["public"]['Enums']["check_result"],"review_id"?: string,"sort_order"?: number,"template_item_id"?: string,"title"?: string
+                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"carried_from"?: number | null,"code"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance"?: string,"id"?: string,"note"?: string | null,"regulation"?: string,"result"?: Database["public"]['Enums']["check_result"],"review_id"?: string,"sort_order"?: number,"template_item_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {

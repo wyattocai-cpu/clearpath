@@ -8,5 +8,7 @@ export default async function AssetPage({ params }: PageProps<"/assets/[assetId]
   const user = await getSessionUser();
   const detail = await getAssetDetail(assetId.toUpperCase(), (user?.perms["audit.export"] ?? "off") !== "off");
   if (!detail) notFound();
-  return <Workspace key={detail.asset.id} detail={detail} />;
+  // Keyed on the version too: a new version (a resubmission) opens fresh on that version, even
+  // if this page was kept from an earlier visit.
+  return <Workspace key={`${detail.asset.id}:${detail.asset.version}`} detail={detail} />;
 }

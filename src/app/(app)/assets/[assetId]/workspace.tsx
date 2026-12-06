@@ -71,11 +71,20 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     checklist.flatMap((g) => g.items),
     (message) => flash(message, true),
   );
-  const liveChecklist = checklist.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, result: sheet.resultOf(i) })) }));
+  const liveChecklist = checklist.map((g) => ({
+    ...g,
+    // A carried-over result stops being "from v1" the moment the reviewer changes it.
+    items: g.items.map((i) => {
+      const result = sheet.resultOf(i);
+      return { ...i, result, carriedFrom: result === i.result ? i.carriedFrom : null };
+    }),
+  }));
   const items = liveChecklist.flatMap((g) => g.items);
   const passed = items.filter((i) => i.result === "pass" || i.result === "na").length;
   const failed = items.filter((i) => i.result === "fail").length;
   const unchecked = items.filter((i) => i.result === "pending").length;
+  const carried = items.filter((i) => i.carriedFrom != null);
+  const carriedFails = carried.filter((i) => i.result === "fail").length;
   const openComments = comments.filter((c) => !c.resolved).length;
   // Submitters see what to fix first: failing checks pulled into their own group at the top.
   const checklistGroups =
@@ -507,6 +516,14 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           <div className="ws-panel-body">
             {tab === "checklist" && (
               <>
+                {carried.length > 0 && !isOwnerView && (
+                  <p className="carried-note">
+                    {carried.length} result{carried.length === 1 ? "" : "s"} carried over from v{carried[0].carriedFrom}.{" "}
+                    {carriedFails > 0
+                      ? `Check the ${carriedFails === 1 ? "failed item" : `${carriedFails} failed items`} against v${asset.version}, then the rest.`
+                      : `Confirm they still hold for v${asset.version}.`}
+                  </p>
+                )}
                 <div className="ws-progress">
                   <div className="row">
                     <span className="strong tnum">
@@ -835,6 +852,11 @@ function CheckRow({
         <div className="title-row">
           <span className="title">{item.title}</span>
           <span className="code">{item.code}</span>
+          {item.carriedFrom != null && (
+            <span className="tag carried" data-tip={`Result and note from v${item.carriedFrom}. Change it if this version is different.`}>
+              from v{item.carriedFrom}
+            </span>
+          )}
         </div>
         <p className="guidance">{item.guidance}</p>
         {item.ai && (
