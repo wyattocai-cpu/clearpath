@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Download, LayoutGrid, List, X } from "lucide-react";
-import { Badge, DueTag, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { Badge, DueTag, Person, Pill, RiskPill, StagePill } from "@/components/kit";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
 import { useCatalog, useCurrentUser, useDirectory } from "@/components/user-context";
@@ -182,9 +182,6 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
             <div className="lib-grid">
               {results.map((a) => (
                 <button key={a.id} type="button" className={`card flush lib-card ${openId === a.id ? "selected" : ""}`} onClick={() => openDrawer(a)}>
-                  <span className="lib-card-media">
-                    <Thumb asset={a} className="lib-thumb" />
-                  </span>
                   <div className="lib-card-body">
                     <div className="strong lib-card-title">{a.name}</div>
                     <div className="row">
@@ -214,7 +211,6 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
                     <tr key={a.id} className="clickable" onClick={() => openDrawer(a)}>
                       <td>
                         <div className="asset-cell">
-                          <Thumb asset={a} className="sm" />
                           <div>
                             <div className="name">{a.name}</div>
                             <div className="meta">
@@ -301,8 +297,7 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
         <div className="drawer-body">
           {tab === "details" && (
             <>
-              <Thumb asset={asset} className="lib-preview" />
-              <dl className="kv" style={{ marginTop: 16 }}>
+              <dl className="kv">
                 <dt>Product</dt>
                 <dd>{product}</dd>
                 <dt>Channel</dt>

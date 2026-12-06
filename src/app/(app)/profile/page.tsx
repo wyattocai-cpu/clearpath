@@ -64,20 +64,17 @@ export default async function ProfilePage() {
         </form>
       </section>
 
-      <div className="profile-stats">
-        <Link className="tile" href="/library?q=owner:me">
-          <span className="section-label">Assets I own</span>
-          <span className="value">{owned.length}</span>
+      <nav className="q-strip" aria-label="My assets">
+        <Link className="q-strip-item" href="/library?q=owner:me">
+          <span>Assets I own</span> <span className="strong tnum">{owned.length}</span>
         </Link>
-        <Link className="tile" href="/?q=assignee:me">
-          <span className="section-label">Assigned to me</span>
-          <span className="value">{assigned.length}</span>
+        <Link className="q-strip-item" href="/?q=assignee:me">
+          <span>Assigned to me</span> <span className="strong tnum">{assigned.length}</span>
         </Link>
-        <Link className="tile" href="/library?q=approver:me">
-          <span className="section-label">I signed off</span>
-          <span className="value">{approved.length}</span>
+        <Link className="q-strip-item" href="/library?q=approver:me">
+          <span>I signed off</span> <span className="strong tnum">{approved.length}</span>
         </Link>
-      </div>
+      </nav>
 
       <section className="card">
         <div className="row" style={{ marginBottom: 4 }}>

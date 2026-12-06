@@ -81,14 +81,26 @@
     gap: var(--region-gap);
     margin-bottom: var(--region-gap);
   }
+  /* Quick filters: one row of tabs with dividers, a quarter of the old tiles' height. */
   .q-strip {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
-    height: var(--q-strip-height);
-    padding: 0 var(--space-2);
+    flex-wrap: wrap;
+    gap: 2px;
     margin-bottom: var(--region-gap);
-    overflow-x: auto;
+  }
+  .q-strip-item + .q-strip-item {
+    position: relative;
+    margin-left: 9px;
+  }
+  .q-strip-item + .q-strip-item::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: var(--line);
   }
   .q-strip-item {
     --c: var(--ink);
@@ -497,7 +509,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    height: var(--sub-drop-height);
+    min-height: var(--sub-drop-height);
     border: 2px dashed var(--line-strong);
     border-radius: var(--radius-lg);
     background: var(--surface);
@@ -1138,7 +1150,7 @@
     padding: 6px 0;
     border-top: var(--border-width) solid var(--line);
   }
-  .profile-perm-group li .pill {
+  .profile-perm-group li .perm-state {
     margin-left: auto;
   }
   @media (max-width: 640px) {

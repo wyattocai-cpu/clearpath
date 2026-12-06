@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { BellRing, Plus, Upload } from "lucide-react";
-import { Badge, DueTag, NudgeMark, StagePill, Thumb } from "@/components/kit";
+import { Badge, DueTag, NudgeMark, StagePill } from "@/components/kit";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { useDirectory } from "@/components/user-context";
 import { nudgeReview } from "@/lib/actions/review";
@@ -74,7 +74,6 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
       <tr key={a.id} className="clickable" onClick={() => router.push(`/assets/${a.id}`)}>
         <td className="c-asset">
           <div className="asset-cell">
-            <Thumb asset={a} className="sm" />
             <div style={{ minWidth: 0 }}>
               <Link href={`/assets/${a.id}`} className="name" onClick={(e) => e.stopPropagation()}>
                 {a.name}
@@ -158,18 +157,18 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
         </div>
       </div>
 
-      <div className="q-tiles subs-tiles">
+      <div className="q-strip" role="group" aria-label="Quick filters">
         {TILES.map((t) => (
           <button
             key={t.key}
             type="button"
-            className={`tile ${t.tone ?? ""} ${tile === t.key ? "active" : ""}`}
+            className={`q-strip-item ${t.tone ?? ""} ${tile === t.key ? "active" : ""}`}
             aria-pressed={tile === t.key}
+            title={t.sub}
             onClick={() => setTile(tile === t.key ? null : t.key)}
           >
-            <span className="section-label">{t.label}</span>
-            <span className="value">{assets.filter(t.test).length}</span>
-            <span className="sub">{t.sub}</span>
+            <span>{t.label}</span>
+            <span className="strong tnum">{assets.filter(t.test).length}</span>
           </button>
         ))}
       </div>

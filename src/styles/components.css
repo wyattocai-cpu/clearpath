@@ -891,21 +891,15 @@
     color: var(--ink-muted);
     font-size: var(--size-small);
   }
+  /* A flat list: rows separated by dividers, not a box per item. */
   .check-item {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-3);
-    padding: var(--space-3);
-    border: var(--border-width) solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
+    padding: var(--space-3) 0;
   }
   .check-item + .check-item {
-    margin-top: 6px;
-  }
-  .check-item.fail {
-    border-color: color-mix(in srgb, var(--status-fail) var(--tint-border), var(--surface));
-    background: color-mix(in srgb, var(--status-fail) 5%, var(--surface));
+    border-top: var(--border-width) solid var(--line);
   }
   .check-item.fail .title {
     color: var(--status-fail);

@@ -386,7 +386,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
               <input type="file" className="sr-only" accept={Object.keys(ACCEPT).join(",")} onChange={(e) => pickFile(e.target.files?.[0])} />
               <Upload size={22} />
               <span className="strong">Drop a file or browse <Req /></span>
-              <span className="small muted">PDF, PNG, JPG or HTML email · max 50 MB</span>
+              <span className="small muted">PDF, PNG, JPG or HTML email, up to 50 MB</span>
               {fileError && <span className="small" style={{ color: "var(--status-fail)" }}>{fileError}</span>}
             </label>
             {renderDetails()}

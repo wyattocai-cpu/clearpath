@@ -28,7 +28,7 @@ const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => 
   { key: "revision", label: "In revision", test: (a) => a.stage === "revisions", sub: () => "Waiting on submitters" },
   { key: "escalated", label: "Escalated", tone: "escalated", test: (a) => a.stage === "escalation", sub: () => "With Legal" },
   { key: "stuck", label: "Stuck > 3 days", tone: "warn", test: isStuck, sub: (l) => (l.length ? `Oldest ${Math.max(...l.map((a) => Math.round(a.ageHours / 24)))} days` : "None") },
-  { key: "promos", label: "Promos expiring", tone: "fail", test: (a) => !!a.promoExpiring, sub: () => "Within 14 days — pull or renew" },
+  { key: "promos", label: "Promos expiring", tone: "fail", test: (a) => !!a.promoExpiring, sub: () => "Within 14 days: pull or renew" },
 ];
 
 /** Item metadata a person can show or hide, per view (Queue settings menu). */
@@ -46,7 +46,7 @@ const FIELD_LABEL: Record<Field, string> = {
   due: "Due date",
 };
 const VIEW_FIELDS: Record<"table" | "board", Field[]> = {
-  table: ["thumb", "id", "version", "product", "channel", "stage", "assignee", "risk", "age", "due"],
+  table: ["id", "version", "product", "channel", "stage", "assignee", "risk", "age", "due"],
   // Board columns are stages, so stage isn't a card field.
   board: ["thumb", "id", "version", "product", "channel", "assignee", "risk", "age", "due"],
 };
@@ -140,41 +140,25 @@ export function QueueView({ assets }: { assets: Asset[] }) {
         </div>
       </div>
 
-      {view === "table" ? (
-        <div className="q-tiles">
-          {TILES.map((t) => {
-            const list = ACTIVE.filter((a) => t.test(a, currentUser.id));
-            return (
-              <button
-                key={t.key}
-                type="button"
-                className={`tile ${t.tone ?? ""} ${tile === t.key ? "active" : ""}`}
-                aria-pressed={tile === t.key}
-                onClick={() => setTile(tile === t.key ? null : t.key)}
-              >
-                <span className="section-label">{t.label}</span>
-                <span className="value">{list.length}</span>
-                <span className="sub" title={t.sub(list)}>{t.sub(list)}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="q-strip card">
-          {TILES.map((t) => (
+      {/* Saved filters as one row of tabs (counts inline; details on hover). */}
+      <div className="q-strip" role="group" aria-label="Quick filters">
+        {TILES.map((t) => {
+          const list = ACTIVE.filter((a) => t.test(a, currentUser.id));
+          return (
             <button
               key={t.key}
               type="button"
               className={`q-strip-item ${t.tone ?? ""} ${tile === t.key ? "active" : ""}`}
               aria-pressed={tile === t.key}
+              title={t.sub(list)}
               onClick={() => setTile(tile === t.key ? null : t.key)}
             >
               <span>{t.label}</span>
-              <span className="strong tnum">{ACTIVE.filter((a) => t.test(a, currentUser.id)).length}</span>
+              <span className="strong tnum">{list.length}</span>
             </button>
-          ))}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
       <div className="q-toolbar">
         <div className="segmented" role="group" aria-label="View">
@@ -298,7 +282,6 @@ function QueueTable({ list, show, onOpen, onClear, sort }: { list: Asset[]; show
               <tr key={a.id} className="clickable" onClick={() => onOpen(a)}>
                 <td className="c-asset">
                   <div className="asset-cell">
-                    {show("thumb") && <Thumb asset={a} className="sm" />}
                     <div style={{ minWidth: 0 }}>
                       <Link href={`/assets/${a.id}`} className="name" onClick={(e) => e.stopPropagation()}>
                         {a.name}
