@@ -80,10 +80,11 @@ export function LoginForm() {
                 {a.name}
               </button>
               <span className="small muted"> · {a.role}</span>
+              <div className="small muted mono">{a.email}</div>
             </li>
           ))}
         </ul>
-        <p className="hint">All demo accounts share the demo password.</p>
+        <p className="hint">Click a name to fill in its email. All demo accounts share the demo password.</p>
       </details>
     </>
   );
