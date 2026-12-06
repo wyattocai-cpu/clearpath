@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { deliverEmailsSoon } from "@/lib/email/outbox";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -114,5 +115,6 @@ export async function finishSubmission(input: {
 
   const { data: asset } = await supabase.from("assets").select("code").eq("id", input.assetId).single();
   revalidatePath("/", "layout");
+  deliverEmailsSoon(); // the submitter's confirmation and the reviewers' heads-up
   return { ok: true, code: asset?.code ?? "" };
 }

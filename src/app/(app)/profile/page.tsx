@@ -5,6 +5,8 @@ import { Check, LogOut, Minus } from "lucide-react";
 import { Avatar, Pill } from "@/components/kit";
 import { getSessionUser } from "@/lib/auth/session";
 import { signOut } from "@/lib/auth/actions";
+import { kindsFor } from "@/lib/notifications";
+import { EmailSettings } from "./email-settings";
 import { listAssets, listPermissions } from "@/lib/data/queries";
 import { createClient } from "@/lib/supabase/server";
 import { BOARD_STAGES, PERM_GROUPS, ROLES, type PermState, roleName } from "@/lib/domain";
@@ -17,8 +19,9 @@ export default async function ProfilePage() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/profile");
   const supabase = await createClient();
-  const [{ data: profile }, assets, permissions] = await Promise.all([
-    supabase.from("profiles").select("created_at, last_active_at, affiliates(name)").eq("id", user.id).single(),
+  const [{ data: profile }, { data: prefs }, assets, permissions] = await Promise.all([
+    supabase.from("profiles").select("created_at, last_active_at, email, affiliates(name)").eq("id", user.id).single(),
+    supabase.from("user_preferences").select("email_muted").eq("user_id", user.id).maybeSingle(),
     listAssets(),
     listPermissions(),
   ]);
@@ -75,6 +78,8 @@ export default async function ProfilePage() {
           <span>I signed off</span> <span className="strong tnum">{approved.length}</span>
         </Link>
       </nav>
+
+      <EmailSettings kinds={kindsFor(user.roles)} muted={prefs?.email_muted ?? []} address={profile?.email ?? "your email"} />
 
       <section className="card">
         <div className="row" style={{ marginBottom: 4 }}>

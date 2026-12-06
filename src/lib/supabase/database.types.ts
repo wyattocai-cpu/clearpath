@@ -343,14 +343,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "asset_id": string | null,"body": string,"created_at": string,"id": string,"kind": Database["public"]['Enums']["notification_kind"],"read_at": string | null,"user_id": string
+                    "asset_id": string | null,"body": string,"created_at": string,"email_attempts": number,"email_claimed_at": string | null,"email_error": string | null,"email_status": string,"emailed_at": string | null,"id": string,"kind": Database["public"]['Enums']["notification_kind"],"read_at": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id"?: string | null,"body": string,"created_at"?: string,"id"?: string,"kind": Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"user_id": string
+                    "asset_id"?: string | null,"body": string,"created_at"?: string,"email_attempts"?: number,"email_claimed_at"?: string | null,"email_error"?: string | null,"email_status"?: string,"emailed_at"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"user_id": string
                   }
                   Update: {
-                    "asset_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"user_id"?: string
+                    "asset_id"?: string | null,"body"?: string,"created_at"?: string,"email_attempts"?: number,"email_claimed_at"?: string | null,"email_error"?: string | null,"email_status"?: string,"emailed_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["notification_kind"],"read_at"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -657,14 +657,14 @@ isOneToOne: false
                   ]
                 },"user_preferences": {
                   Row: {
-                    "library_layout": string,"queue_view": string,"sidebar_collapsed": NonNullable<Json>,"text_size": string,"updated_at": string,"user_id": string
+                    "email_muted": Database["public"]['Enums']["notification_kind"][],"library_layout": string,"queue_view": string,"sidebar_collapsed": NonNullable<Json>,"text_size": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id": string
+                    "email_muted"?: Database["public"]['Enums']["notification_kind"][],"library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id"?: string
+                    "email_muted"?: Database["public"]['Enums']["notification_kind"][],"library_layout"?: string,"queue_view"?: string,"sidebar_collapsed"?: NonNullable<Json>,"text_size"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -789,6 +789,9 @@ isOneToOne: false
                 }
           }
           Functions: {
+            "claim_notification_emails":
+{ Args: { "max_rows"?: number }; Returns: Database["public"]["Tables"]["notifications"]["Row"][]
+                           },
             "can":
 { Args: { "p_asset_id"?: string,"perm": string }; Returns: boolean
                            },
@@ -812,7 +815,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","pitfall_status": "pending"|"active"|"rejected"|"retired","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
+            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge"|"submitted"|"new_submission"|"approval_needed"|"approved","perm_scope": "none"|"own"|"allowed","pitfall_status": "pending"|"active"|"rejected"|"retired","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -932,7 +935,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"pitfall_status": ["pending", "active", "rejected", "retired"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
+            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge", "submitted", "new_submission", "approval_needed", "approved"],"perm_scope": ["none", "own", "allowed"],"pitfall_status": ["pending", "active", "rejected", "retired"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
           }
         }
 } as const

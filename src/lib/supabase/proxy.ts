@@ -37,8 +37,9 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = !!data?.claims;
 
-  // Every route but /login requires a session.
+  // Every route but /login requires a session. Cron routes check their own secret instead.
   const { pathname, search } = request.nextUrl;
+  if (pathname.startsWith("/api/cron/")) return response;
   const isPublic = pathname === "/login";
 
   if (!signedIn && !isPublic) {

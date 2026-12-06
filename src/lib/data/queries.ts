@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { NOTIFICATION_KINDS } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { PERM_GROUP_FROM_DB, type Permission, type RoleKey } from "@/lib/domain";
 import { PRODUCT_FROM_DB } from "./map";
@@ -39,14 +40,7 @@ export const listUsers = cache(async (): Promise<DirectoryUser[]> => {
 
 export type NotificationItem = { id: string; kind: string; text: string; href: string | null; read: boolean; createdAt: string };
 
-const KIND_LABEL: Record<string, string> = {
-  promo_expiring: "Promo expiring",
-  mention: "Mention",
-  assignment: "Assigned",
-  escalation: "Escalated",
-  changes_requested: "Changes requested",
-  nudge: "Nudge",
-};
+const KIND_LABEL: Record<string, string> = Object.fromEntries(Object.entries(NOTIFICATION_KINDS).map(([k, v]) => [k, v.label]));
 
 export const listNotifications = cache(async (): Promise<NotificationItem[]> => {
   const supabase = await createClient();

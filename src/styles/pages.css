@@ -2166,3 +2166,26 @@
     align-self: stretch;
   }
 }
+
+@layer components {
+  /* Profile: email notification switches. */
+  .email-settings ul {
+    list-style: none;
+    margin-top: var(--space-2);
+  }
+  .email-settings li + li {
+    border-top: var(--border-width) solid var(--line);
+  }
+  .email-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: 100%;
+    padding: 9px 0;
+    text-align: left;
+  }
+  .email-setting[aria-checked="false"] > span:first-child {
+    color: var(--ink-muted);
+  }
+}

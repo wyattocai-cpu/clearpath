@@ -1,5 +1,6 @@
 "use server";
 
+import { deliverEmailsSoon } from "@/lib/email/outbox";
 import { findMentions } from "@/lib/mentions";
 import { refresh, revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -18,6 +19,8 @@ function fail(message: string | undefined): ActionResult {
 
 function done(): ActionResult {
   revalidatePath("/", "layout");
+  // Comments, moves, assignment and nudges can all create notifications: email them.
+  deliverEmailsSoon();
   return { ok: true };
 }
 
