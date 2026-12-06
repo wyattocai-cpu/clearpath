@@ -140,25 +140,18 @@
     max-width: 0;
   }
 
-  .queue-board-mode {
-    display: flex;
-    flex-direction: column;
-    height: calc(100vh - var(--topbar-height) - 2 * var(--page-gutter));
-  }
+  /* The board is as tall as its longest column and the page scrolls; columns never scroll on their own. */
   .q-board {
-    flex: 1;
-    min-height: 0;
     display: grid;
     grid-auto-flow: column;
-    /* All stages fit the width; cards grow taller instead of the board scrolling sideways. */
     grid-auto-columns: minmax(var(--q-column-min), 1fr);
+    align-items: start;
     gap: var(--space-2);
-    overflow-x: hidden;
   }
   .q-col {
     display: flex;
     flex-direction: column;
-    min-height: 0;
+    min-width: 0;
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--line) 40%, var(--bg));
     border: var(--border-width) solid transparent;
@@ -167,8 +160,14 @@
     border-color: color-mix(in srgb, var(--status-warn) 50%, var(--surface));
     background: color-mix(in srgb, var(--status-warn) 5%, var(--bg));
   }
+  /* Column titles stay visible while the page scrolls. */
   .q-col-head {
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 2;
     padding: var(--space-3) var(--space-3) var(--space-2);
+    background: inherit;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .q-col-head .row {
     justify-content: space-between;
@@ -189,9 +188,6 @@
     background: var(--status-warn);
   }
   .q-col-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
