@@ -809,9 +809,11 @@ function CheckRow({
                   See pin {pin}
                 </button>
               )}
-              {(canPropose || item.pitfalls.some((p) => p.onThisItem)) && <PitfallControl item={item} canPropose={canPropose} onAction={onPitfall} />}
             </div>
           )
+        )}
+        {!noting && r === "fail" && (canPropose || item.pitfalls.some((p) => p.onThisItem)) && (
+          <PitfallControl item={item} canPropose={canPropose} onAction={onPitfall} />
         )}
       </div>
     </li>
@@ -837,19 +839,21 @@ function PitfallControl({
   const linked = item.pitfalls.filter((p) => p.onThisItem);
   return (
     <div className="pitfall-ctl">
-      <div className="row" style={{ gap: 6 }}>
-        {linked.map((p) => (
-          <span key={p.id} className={`tag pitfall ${p.status}`} title={p.guidance}>
-            <Repeat2 size={10} aria-hidden /> {p.title}
-            {p.status === "pending" && " · pending"}
+      {linked.map((p) => (
+        <div key={p.id} className={`pitfall-line ${p.status}`} title={p.guidance}>
+          <Repeat2 size={12} aria-hidden />
+          <span>
+            <span className="muted">Common pitfall:</span> <span className="strong">{p.title}</span>
+            {p.status === "pending" && <span className="muted"> · pending approval</span>}
           </span>
-        ))}
-        {canPropose && (
-          <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {linked.length ? "Pitfalls…" : "Mark as common pitfall"}
-          </button>
-        )}
-      </div>
+        </div>
+      ))}
+      {canPropose && (
+        <button type="button" className="link small pitfall-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
+          {linked.length ? "Manage pitfalls" : "Mark as common pitfall"}
+        </button>
+      )}
       {open && canPropose && (
         <div className="pitfall-panel">
           {item.pitfalls.length > 0 && (

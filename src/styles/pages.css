@@ -1786,22 +1786,35 @@
 }
 
 @layer components {
-  /* Common pitfalls on a failed checklist item */
+  /* Common pitfalls on a failed checklist item (below the fail note) */
   .pitfall-ctl {
-    margin-top: 6px;
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+    margin-top: var(--space-2);
+    font-size: var(--size-small);
   }
-  .tag.pitfall {
+  .pitfall-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    line-height: 1.4;
+  }
+  .pitfall-line svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--status-warn, var(--accent));
+  }
+  .pitfall-line.pending svg {
+    color: var(--ink-muted);
+  }
+  .pitfall-toggle {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    color: var(--status-warn, var(--ink));
-    border-color: color-mix(in srgb, var(--status-warn, var(--ink)) 35%, var(--surface));
-  }
-  .tag.pitfall.pending {
-    color: var(--ink-muted);
-    border-color: var(--line);
   }
   .pitfall-panel {
+    justify-self: stretch;
     display: grid;
     gap: var(--space-2);
     margin-top: var(--space-2);
