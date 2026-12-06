@@ -1425,7 +1425,7 @@
     font-size: var(--size-h3, 15px);
     font-weight: var(--weight-strong);
   }
-  .owner-status.your-turn .label {
+  .owner-status.your-turn .section-label {
     color: var(--status-warn);
   }
   .owner-status-actions {
@@ -1490,7 +1490,7 @@
     border-color: color-mix(in srgb, var(--status-warn) 45%, var(--line));
     background: color-mix(in srgb, var(--status-warn) 5%, var(--surface));
   }
-  .sub-tofix .label {
+  .sub-tofix .section-label {
     color: var(--status-warn);
   }
   .sub-tofix-list {

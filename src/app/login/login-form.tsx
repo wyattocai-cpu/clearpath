@@ -46,7 +46,7 @@ export function LoginForm() {
           </div>
         )}
         <label className="field">
-          <span className="label">Email</span>
+          <span className="field-label">Email</span>
           <input
             className="input"
             type="email"
@@ -59,7 +59,7 @@ export function LoginForm() {
         </label>
         <div className="field">
           <div className="label-row">
-            <label className="label" htmlFor="password">Password</label>
+            <label className="field-label" htmlFor="password">Password</label>
             <button type="button" className="link small" onClick={() => setResetSent(true)}>
               Forgot password?
             </button>

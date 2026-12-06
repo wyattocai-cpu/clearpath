@@ -351,7 +351,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
         {base?.toFix && (base.toFix.note || base.toFix.items.length > 0) && (
           <section className="card sub-tofix" aria-label="What to fix">
             <div className="row">
-              <span className="label">To fix in this version</span>
+              <span className="section-label">To fix in this version</span>
               {base.toFix.by && <span className="small muted">Requested by {base.toFix.by}</span>}
             </div>
             {base.toFix.note && <blockquote className="revision-note">{base.toFix.note}</blockquote>}
@@ -470,7 +470,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
                         </div>
                         <p className="ai-finding">{f.finding}</p>
                         <label className="field">
-                          <span className="label">Override reason <Req /></span>
+                          <span className="field-label">Override reason <Req /></span>
                           <input
                             className="input"
                             value={overrides[f.code] ?? ""}
@@ -509,7 +509,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
         <section className="card flush sub-strip" aria-live="polite">
           <div className="sub-strip-row">
             <span>
-              <span className="label">Checklist</span>{" "}
+              <span className="section-label">Checklist</span>{" "}
               {category && dbChannel ? (
                 <>
                   <strong className="tnum">{checkCount}</strong> checks will apply
@@ -519,10 +519,10 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
               )}
             </span>
             <span>
-              <span className="label">Risk</span> {risk ? <RiskPill risk={risk} /> : <span className="muted">—</span>}
+              <span className="section-label">Risk</span> {risk ? <RiskPill risk={risk} /> : <span className="muted">—</span>}
             </span>
             <span>
-              <span className="label">Disclosures</span> <strong className="tnum">{kinds.length}</strong> expected
+              <span className="section-label">Disclosures</span> <strong className="tnum">{kinds.length}</strong> expected
             </span>
             <button type="button" className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => setExpanded(!expanded)} disabled={!groups.length}>
               {expanded ? "Collapse" : "Expand"} {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
@@ -623,7 +623,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
             <dd>{risk ? <RiskPill risk={risk} /> : <span className="muted">—</span>}</dd>
           </dl>
           <label className="field" style={{ marginTop: 16 }}>
-            <span className="label">Notes for reviewers</span>
+            <span className="field-label">Notes for reviewers</span>
             <textarea className="textarea" placeholder="Anything reviewers should know: deadlines, context, prior approvals…" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
         </section>
@@ -631,7 +631,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
 
       {/* Progress column */}
       <aside className="sub-progress card" aria-label="Progress">
-        <div className="label" style={{ marginBottom: 8 }}>
+        <div className="section-label" style={{ marginBottom: 8 }}>
           Progress
         </div>
         <ol className="sub-steps">
@@ -674,13 +674,13 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
         <SectionHead n={2} title="Details" done={sections[1].done} current={currentIdx === 1} meta={`${detailsFilled} of ${detailsTotal} filled`} />
         <div className="sub-grid">
           <label className="field full">
-            <span className="label">Asset name <Req /></span>
+            <span className="field-label">Asset name <Req /></span>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Spring balance transfer email" disabled={identityLocked} />
             {base && <span className="hint">Everything is carried over from v{base.version}. Upload the new file and update what changed.</span>}
             {!base && createdAssetId && <span className="hint">Name, product, channel and affiliate are set now that the draft exists.</span>}
           </label>
           <label className="field">
-            <span className="label">Product <Req /></span>
+            <span className="field-label">Product <Req /></span>
             <select className="select" value={productId} onChange={(e) => setProductId(e.target.value)} disabled={identityLocked}>
               <option value="">Choose product…</option>
               {ref.products.map((p) => (
@@ -691,7 +691,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
             </select>
           </label>
           <label className="field">
-            <span className="label">Channel <Req /></span>
+            <span className="field-label">Channel <Req /></span>
             <select className="select" value={channel} onChange={(e) => setChannel(e.target.value as Channel)} disabled={identityLocked}>
               <option value="">Choose channel…</option>
               {CHANNELS.map((c) => (
@@ -700,7 +700,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
             </select>
           </label>
           <div className="field full">
-            <span className="label">Affiliate creative?</span>
+            <span className="field-label">Affiliate creative?</span>
             <div className="row">
               <button type="button" className="toggle-field" onClick={() => setIsAffiliate(!isAffiliate)} disabled={!!lockedAffiliate || identityLocked}>
                 <span className="toggle" role="switch" aria-checked={isAffiliate} />
@@ -727,16 +727,16 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
             </span>
           </div>
           <label className="field">
-            <span className="label">Promo start</span>
+            <span className="field-label">Promo start</span>
             <input className="input" type="date" value={promoStart} onChange={(e) => setPromoStart(e.target.value)} />
           </label>
           <label className="field">
-            <span className="label">Promo end</span>
+            <span className="field-label">Promo end</span>
             <input className="input" type="date" value={promoEnd} min={promoStart || undefined} onChange={(e) => setPromoEnd(e.target.value)} />
             <span className="hint">You’ll be alerted 14 days before this date to pull the asset.</span>
           </label>
           <label className="field">
-            <span className="label">
+            <span className="field-label">
               Needed by
             </span>
             <input className="input" type="date" value={dueDate} min={today} onChange={(e) => setDueDate(e.target.value)} />
@@ -744,7 +744,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
           </label>
           <div className="field" aria-hidden />
           <fieldset className="field full" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="label" style={{ marginBottom: 5 }}>
+            <legend className="field-label" style={{ marginBottom: 5 }}>
               Change type <Req />
             </legend>
             <div className="radio-cards">
@@ -758,7 +758,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
             </div>
           </fieldset>
           <label className="field full">
-            <span className="label">
+            <span className="field-label">
               {base ? "What changed?" : "Summary"}
             </span>
             <textarea
@@ -823,7 +823,7 @@ function PitfallTips({ pitfalls, groups, narrowed }: { pitfalls: SubmitRefData["
           ) : (
             [...byItem].map(([code, list]) => (
               <div key={code}>
-                <div className="label">
+                <div className="section-label">
                   {titles.get(code) ?? code} <span className="mono">{code}</span>
                 </div>
                 <ul>

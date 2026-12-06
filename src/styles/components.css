@@ -249,7 +249,7 @@
     color: var(--c);
     font-variant-numeric: tabular-nums;
   }
-  .tile .label,
+  .tile .section-label,
   .tile .sub {
     overflow: hidden;
     white-space: nowrap;
@@ -979,16 +979,16 @@
     color: var(--ink-muted);
     font-size: var(--size-small);
   }
+  /* The one tag shape: small corners, sentence case, no dot. */
   .tag {
     display: inline-flex;
     align-items: center;
-    height: 16px;
+    gap: 3px;
+    min-height: 18px;
     padding: 0 5px;
-    border-radius: var(--radius-sm);
-    font-size: var(--size-label);
+    border-radius: var(--radius-tag);
+    font-size: var(--size-small);
     font-weight: var(--weight-strong);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--ink-muted);
     background: var(--bg);
     border: var(--border-width) solid var(--line);

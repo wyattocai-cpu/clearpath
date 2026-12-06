@@ -125,7 +125,7 @@ export function PermissionsView({
                   {PERM_GROUPS.map((g) => (
                     <Fragment key={g}>
                       <tr className="perm-group">
-                        <td colSpan={ROLES.length + 1} className="label">
+                        <td colSpan={ROLES.length + 1} className="section-label">
                           {g}
                         </td>
                       </tr>

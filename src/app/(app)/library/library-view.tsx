@@ -117,7 +117,7 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
           </div>
           {groups.map((g) => (
             <fieldset key={g.key} className="lib-group">
-              <legend className="label">{g.label}</legend>
+              <legend className="section-label">{g.label}</legend>
               {g.options.map((o) => (
                 <label key={o} className="check-row">
                   <input type="checkbox" className="check" checked={selected[g.key].includes(o)} onChange={() => toggle(g.key, o)} />
@@ -128,7 +128,7 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
             </fieldset>
           ))}
           <fieldset className="lib-group">
-            <legend className="label">Updated</legend>
+            <legend className="section-label">Updated</legend>
             <div className="lib-dates">
               <input className="input" type="date" aria-label="Updated from" max={to || undefined} value={from} onChange={(e) => update((p) => (e.target.value ? p.set("from", e.target.value) : p.delete("from")))} />
               <input className="input" type="date" aria-label="Updated to" min={from || undefined} value={to} onChange={(e) => update((p) => (e.target.value ? p.set("to", e.target.value) : p.delete("to")))} />
@@ -274,7 +274,7 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
       <aside className="drawer" role="dialog" aria-modal="true" aria-label={asset.name}>
         <div className="drawer-head">
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div className="label">
+            <div className="section-label">
               {asset.product} · {asset.channel} · <span className="mono">{asset.id}</span>
             </div>
             <h2 style={{ margin: "4px 0 6px" }}>{asset.name}</h2>

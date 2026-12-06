@@ -152,7 +152,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
                 aria-pressed={tile === t.key}
                 onClick={() => setTile(tile === t.key ? null : t.key)}
               >
-                <span className="label">{t.label}</span>
+                <span className="section-label">{t.label}</span>
                 <span className="value">{list.length}</span>
                 <span className="sub" title={t.sub(list)}>{t.sub(list)}</span>
               </button>

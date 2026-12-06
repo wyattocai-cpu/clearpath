@@ -261,12 +261,23 @@
   h3 {
     font-size: var(--size-h3);
   }
-  .label,
+  /* Table headers are the only uppercase text left. */
+  .overline,
   th {
     font-size: var(--size-label);
     font-weight: var(--weight-strong);
     letter-spacing: var(--tracking-label);
     text-transform: uppercase;
+  }
+  /* Form field labels (and label/value pairs): sentence case, ink colour. */
+  .field-label {
+    font-size: var(--size-field-label);
+    font-weight: var(--weight-strong);
+  }
+  /* Group and section headings inside a page: sentence case, quieter. */
+  .section-label {
+    font-size: var(--size-small);
+    font-weight: var(--weight-strong);
   }
   .mono,
   code,
@@ -309,7 +320,8 @@
   }
   .muted,
   .page-head .meta,
-  .label {
+  .overline,
+  .section-label {
     color: var(--ink-muted);
   }
   a.link,

@@ -53,11 +53,11 @@ export default async function ProfilePage() {
         </div>
         <dl className="profile-facts">
           <div>
-            <dt className="label">Member since</dt>
+            <dt className="field-label">Member since</dt>
             <dd>{date(profile?.created_at)}</dd>
           </div>
           <div>
-            <dt className="label">Last active</dt>
+            <dt className="field-label">Last active</dt>
             <dd>{date(profile?.last_active_at)}</dd>
           </div>
         </dl>
@@ -70,15 +70,15 @@ export default async function ProfilePage() {
 
       <div className="profile-stats">
         <Link className="tile" href="/library?q=owner:me">
-          <span className="label">Assets I own</span>
+          <span className="section-label">Assets I own</span>
           <span className="value">{owned.length}</span>
         </Link>
         <Link className="tile" href="/?q=assignee:me">
-          <span className="label">Assigned to me</span>
+          <span className="section-label">Assigned to me</span>
           <span className="value">{assigned.length}</span>
         </Link>
         <Link className="tile" href="/library?q=approver:me">
-          <span className="label">I signed off</span>
+          <span className="section-label">I signed off</span>
           <span className="value">{approved.length}</span>
         </Link>
       </div>
@@ -92,7 +92,7 @@ export default async function ProfilePage() {
         </div>
         {PERM_GROUPS.map((g) => (
           <div key={g} className="profile-perm-group">
-            <div className="label">{g}</div>
+            <div className="section-label">{g}</div>
             <ul>
               {permissions.filter((p) => p.group === g).map((p) => {
                 const st = STATE[user.perms[p.key] ?? "off"];

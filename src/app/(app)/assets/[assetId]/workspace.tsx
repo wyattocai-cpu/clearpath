@@ -208,8 +208,8 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
       {/* 1. Header */}
       <header className="ws-head">
         <div className="ws-title">
-          <div className="small muted mono">
-            {asset.product.toUpperCase()} · {asset.channel.toUpperCase()} · {asset.id}
+          <div className="small muted">
+            {asset.product}, {asset.channel} <span className="mono">{asset.id}</span>
           </div>
           <div className="ws-title-row">
             <h1>{asset.name}</h1>
@@ -237,7 +237,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </div>
         </div>
         <div className="ws-assignee">
-          <span className="label">Assignee</span>
+          <span className="field-label">Assignee</span>
           {canTriage ? (
             <select
               className="select"
@@ -260,7 +260,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         </div>
         {canTriage && (
           <label className="ws-assignee">
-            <span className="label">Due</span>
+            <span className="field-label">Due</span>
             <input
               type="date"
               className="input ws-due"
@@ -899,7 +899,7 @@ function PitfallControl({
         <div className="pitfall-panel">
           {item.pitfalls.length > 0 && (
             <>
-              <div className="label">Known pitfalls for {item.code}</div>
+              <div className="section-label">Known pitfalls for {item.code}</div>
               <ul className="pitfall-list">
                 {item.pitfalls.map((p) => (
                   <li key={p.id}>
@@ -935,15 +935,15 @@ function PitfallControl({
               }}
             >
               <label className="field">
-                <span className="label">Short title</span>
+                <span className="field-label">Short title</span>
                 <input className="input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Go-to APR only in the footer" autoFocus />
               </label>
               <label className="field">
-                <span className="label">What to look for</span>
+                <span className="field-label">What to look for</span>
                 <textarea className="textarea" value={guidance} maxLength={600} onChange={(e) => setGuidance(e.target.value)} placeholder="Put the go-to APR right next to the intro offer, not only in the footer." />
               </label>
               <label className="field">
-                <span className="label">Example wording (optional)</span>
+                <span className="field-label">Example wording (optional)</span>
                 <input className="input" value={example} maxLength={400} onChange={(e) => setExample(e.target.value)} placeholder="Quote from this asset" />
               </label>
               <div className="row">
@@ -1150,7 +1150,7 @@ function Creative({
   if (v?.fileUrl) {
     return (
       <div className="creative-wrap">
-        {label && <div className="label" style={{ marginBottom: 6 }}>{label}</div>}
+        {label && <div className="section-label" style={{ marginBottom: 6 }}>{label}</div>}
         <div className="creative creative-file">
           {v.mimeType.startsWith("image/") ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -1169,7 +1169,7 @@ function Creative({
 
   return (
     <div className="creative-wrap">
-      {label && <div className="label" style={{ marginBottom: 6 }}>{label}</div>}
+      {label && <div className="section-label" style={{ marginBottom: 6 }}>{label}</div>}
       <div className="creative">
         <div className="cr-brand">Clearpath</div>
         <div className="cr-hero">
@@ -1239,7 +1239,7 @@ function OwnerStatus({
   return (
     <section className={`card owner-status ${where.yourTurn ? "your-turn" : ""}`} aria-label="Submission status">
       <div className="owner-status-main">
-        <span className="label">{where.yourTurn ? "Your turn" : "Where it is"}</span>
+        <span className="section-label">{where.yourTurn ? "Your turn" : "Where it is"}</span>
         <div className="owner-status-text">
           {where.text} <NudgeMark at={asset.nudgedAt} />
         </div>

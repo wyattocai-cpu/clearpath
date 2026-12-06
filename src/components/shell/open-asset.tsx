@@ -102,8 +102,8 @@ export function OpenAssetDialog({ assets }: { assets: AssetIndexItem[] }) {
         <ul className="open-asset-list" role="listbox">
           {list.map((a, i) => (
             <li key={a.id}>
-              {i === 0 && recentCount > 0 && <div className="label open-asset-group">Recent</div>}
-              {i === recentCount && i > 0 && <div className="label open-asset-group">All assets</div>}
+              {i === 0 && recentCount > 0 && <div className="section-label open-asset-group">Recent</div>}
+              {i === recentCount && i > 0 && <div className="section-label open-asset-group">All assets</div>}
               <button
                 type="button"
                 role="option"

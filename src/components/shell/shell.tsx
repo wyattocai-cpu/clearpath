@@ -251,7 +251,7 @@ function Notifications({ items, unreadTotal }: { items: NotificationItem[]; unre
               className={`notif-item ${n.read ? "read" : ""}`}
               role="menuitem"
             >
-              <span className="label">{n.kind}</span>
+              <span className="section-label">{n.kind}</span>
               <span>{n.text}</span>
             </Link>
           ))}

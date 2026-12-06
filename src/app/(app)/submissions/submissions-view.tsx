@@ -167,7 +167,7 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
             aria-pressed={tile === t.key}
             onClick={() => setTile(tile === t.key ? null : t.key)}
           >
-            <span className="label">{t.label}</span>
+            <span className="section-label">{t.label}</span>
             <span className="value">{assets.filter(t.test).length}</span>
             <span className="sub">{t.sub}</span>
           </button>

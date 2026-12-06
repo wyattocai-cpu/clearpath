@@ -116,15 +116,15 @@ function PitfallCard({ p, canApprove, busy, run }: { p: PitfallRow; canApprove: 
       {editing ? (
         <div className="pitfall-form" style={{ marginTop: 8 }}>
           <label className="field">
-            <span className="label">Title</span>
+            <span className="field-label">Title</span>
             <input className="input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label className="field">
-            <span className="label">What to look for</span>
+            <span className="field-label">What to look for</span>
             <textarea className="textarea" value={guidance} maxLength={600} onChange={(e) => setGuidance(e.target.value)} />
           </label>
           <label className="field">
-            <span className="label">Example wording (optional)</span>
+            <span className="field-label">Example wording (optional)</span>
             <input className="input" value={example} maxLength={400} onChange={(e) => setExample(e.target.value)} />
           </label>
         </div>
