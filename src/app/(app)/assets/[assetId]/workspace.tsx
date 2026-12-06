@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Upload } from "lucide-react";
+import { AlertTriangle, BellRing, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -420,6 +420,23 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                     <span className="p-pass" style={{ width: `${(passed / Math.max(1, items.length)) * 100}%` }} />
                     <span className="p-fail" style={{ width: `${(failed / Math.max(1, items.length)) * 100}%` }} />
                   </div>
+                  {review.precheck && (() => {
+                    const all = items.filter((i) => i.ai);
+                    const flagged = all.filter((i) => i.ai?.verdict === "flagged");
+                    const overridden = flagged.filter((i) => i.ai?.override);
+                    return (
+                      <p className="hint row" style={{ gap: 6 }}>
+                        <Sparkles size={12} aria-hidden />
+                        {review.precheck.status === "done"
+                          ? flagged.length
+                            ? `AI pre-check flagged ${flagged.length} of ${all.length}; the submitter overrode ${overridden.length}. AI notes are hints: check every item yourself.`
+                            : `AI pre-check found nothing to flag in ${all.length} items. AI notes are hints: check every item yourself.`
+                          : review.precheck.status === "skipped"
+                            ? `AI pre-check skipped: ${review.precheck.reason ?? "not applicable"}`
+                            : `AI pre-check didn’t run: ${review.precheck.reason ?? "unknown error"}`}
+                      </p>
+                    );
+                  })()}
                   {!canCheck && !closed && (
                     <p className="hint">
                       {isOwnerView
@@ -642,6 +659,21 @@ function CheckRow({
           {item.auto && <span className="tag">Auto-checked</span>}
         </div>
         <p className="guidance">{item.guidance}</p>
+        {item.ai && (
+          <div className="ai-hint">
+            <div className="row">
+              <span className="tag ai">
+                <Sparkles size={9} aria-hidden /> {item.ai.verdict === "flagged" ? "AI flagged" : item.ai.verdict === "ok" ? "AI: looks OK" : "AI: can’t tell"}
+              </span>
+              {item.ai.finding && <span className="muted">{item.ai.finding}</span>}
+            </div>
+            {item.ai.override && (
+              <div className="override">
+                <span className="strong">Submitter overrode:</span> {item.ai.override}
+              </div>
+            )}
+          </div>
+        )}
         {noting ? (
           <div className="note">
             <textarea

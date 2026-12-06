@@ -73,6 +73,9 @@ export async function finishSubmission(input: {
   /** Optional "needed by" date; becomes the review's due date. */
   dueDate: string | null;
   disclosures: { kindId: string; text: string; placement: string }[];
+  /** The AI pre-check of this file, and the submitter's reason for each flag they overrode. */
+  precheckId?: string | null;
+  overrides?: Record<string, string>;
 }): Promise<FinishResult> {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -94,6 +97,8 @@ export async function finishSubmission(input: {
       change_summary: input.summary.trim(),
       reviewer_notes: input.notes.trim() || null,
       due_date: input.dueDate || null,
+      precheck_id: input.precheckId ?? null,
+      precheck_overrides: input.precheckId && input.overrides ? input.overrides : null,
       submitted_by: me,
     })
     .select("id")

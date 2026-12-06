@@ -14,6 +14,8 @@ export type ChecklistItem = {
   result: CheckResult;
   note: string | null;
   completedBy: string | null;
+  /** AI pre-check verdict for this item, its finding, and the submitter's override reason. */
+  ai: { verdict: "ok" | "flagged" | "unsure"; finding: string | null; override: string | null } | null;
 };
 export type ChecklistGroup = { regulation: string; name: string; items: ChecklistItem[] };
 
@@ -62,6 +64,8 @@ export type AssetDetail = {
     /** What the reviewer asked the submitter to change, and who asked. */
     revisionNote: string | null;
     revisionBy: string | null;
+    /** The AI pre-check of this version, when one was attempted. */
+    precheck: { status: "done" | "skipped" | "error"; reason: string | null; model: string | null } | null;
   };
   checklist: ChecklistGroup[];
   comments: CommentItem[];
@@ -104,12 +108,12 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
   const [review, items, comments, versions, kinds, allReviews, audit] = await Promise.all([
     supabase
       .from("reviews")
-      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, revision_note, revision_requested_by, asset_versions(submitted_by)")
+      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, revision_note, revision_requested_by, asset_versions(submitted_by, ai_prechecks(status, status_reason, model))")
       .eq("id", asset.reviewId)
       .single(),
     supabase
       .from("review_checklist_items")
-      .select("id, code, regulation, title, guidance, is_blocker, automation, result, note, completed_by, sort_order, checklist_template_items(checklist_templates(name))")
+      .select("id, code, regulation, title, guidance, is_blocker, automation, result, note, completed_by, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
       .eq("review_id", asset.reviewId)
       .order("sort_order"),
     supabase
@@ -154,6 +158,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       result: it.result,
       note: it.note,
       completedBy: it.completed_by,
+      ai: it.ai_verdict ? { verdict: it.ai_verdict, finding: it.ai_finding, override: it.ai_override } : null,
     });
     groups.set(it.regulation, g);
   }
@@ -252,6 +257,13 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       submittedBy: rv.asset_versions?.submitted_by ?? null,
       revisionNote: rv.revision_note,
       revisionBy: rv.revision_requested_by,
+      precheck: rv.asset_versions?.ai_prechecks
+        ? {
+            status: rv.asset_versions.ai_prechecks.status as "done" | "skipped" | "error",
+            reason: rv.asset_versions.ai_prechecks.status_reason,
+            model: rv.asset_versions.ai_prechecks.model,
+          }
+        : null,
     },
     checklist: [...groups.values()],
     comments: top,

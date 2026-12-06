@@ -41,16 +41,48 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"asset_versions": {
+                },"ai_prechecks": {
                   Row: {
-                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at": string,"due_date": string | null,"file_name": string,"file_size": number,"id": string,"mime_type": string,"reviewer_notes": string | null,"storage_path": string,"submitted_by": string,"version": number
+                    "asset_id": string,"content_hash": string,"created_at": string,"created_by": string,"id": string,"model": string | null,"prompt_version": string | null,"results": NonNullable<Json>,"status": string,"status_reason": string | null,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at"?: string,"due_date"?: string | null,"file_name": string,"file_size": number,"id"?: string,"mime_type": string,"reviewer_notes"?: string | null,"storage_path": string,"submitted_by": string,"version": number
+                    "asset_id": string,"content_hash": string,"created_at"?: string,"created_by": string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status": string,"status_reason"?: string | null,"storage_path": string
                   }
                   Update: {
-                    "asset_id"?: string,"change_summary"?: string,"change_type"?: Database["public"]['Enums']["change_type"],"content_hash"?: string,"created_at"?: string,"due_date"?: string | null,"file_name"?: string,"file_size"?: number,"id"?: string,"mime_type"?: string,"reviewer_notes"?: string | null,"storage_path"?: string,"submitted_by"?: string,"version"?: number
+                    "asset_id"?: string,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status"?: string,"status_reason"?: string | null,"storage_path"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_prechecks_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "asset_queue"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_prechecks_asset_id_fkey"
+      columns: ["asset_id"]
+isOneToOne: false
+      referencedRelation: "assets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ai_prechecks_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"asset_versions": {
+                  Row: {
+                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at": string,"due_date": string | null,"file_name": string,"file_size": number,"id": string,"mime_type": string,"precheck_id": string | null,"precheck_overrides": Json | null,"reviewer_notes": string | null,"storage_path": string,"submitted_by": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at"?: string,"due_date"?: string | null,"file_name": string,"file_size": number,"id"?: string,"mime_type": string,"precheck_id"?: string | null,"precheck_overrides"?: Json | null,"reviewer_notes"?: string | null,"storage_path": string,"submitted_by": string,"version": number
+                  }
+                  Update: {
+                    "asset_id"?: string,"change_summary"?: string,"change_type"?: Database["public"]['Enums']["change_type"],"content_hash"?: string,"created_at"?: string,"due_date"?: string | null,"file_name"?: string,"file_size"?: number,"id"?: string,"mime_type"?: string,"precheck_id"?: string | null,"precheck_overrides"?: Json | null,"reviewer_notes"?: string | null,"storage_path"?: string,"submitted_by"?: string,"version"?: number
                   }
                   Relationships: [
                     {
@@ -64,6 +96,12 @@ isOneToOne: false
       columns: ["asset_id"]
 isOneToOne: false
       referencedRelation: "assets"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "asset_versions_precheck_id_fkey"
+      columns: ["precheck_id"]
+isOneToOne: false
+      referencedRelation: "ai_prechecks"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "asset_versions_submitted_by_fkey"
@@ -385,14 +423,14 @@ isOneToOne: false
                   ]
                 },"review_checklist_items": {
                   Row: {
-                    "automation": Database["public"]['Enums']["check_automation"],"code": string,"completed_at": string | null,"completed_by": string | null,"guidance": string,"id": string,"is_blocker": boolean,"note": string | null,"regulation": string,"result": Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
+                    "ai_finding": string | null,"ai_override": string | null,"ai_verdict": Database["public"]['Enums']["ai_verdict"] | null,"automation": Database["public"]['Enums']["check_automation"],"code": string,"completed_at": string | null,"completed_by": string | null,"guidance": string,"id": string,"is_blocker": boolean,"note": string | null,"regulation": string,"result": Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "automation": Database["public"]['Enums']["check_automation"],"code": string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance": string,"id"?: string,"is_blocker": boolean,"note"?: string | null,"regulation": string,"result"?: Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
+                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"automation": Database["public"]['Enums']["check_automation"],"code": string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance": string,"id"?: string,"is_blocker": boolean,"note"?: string | null,"regulation": string,"result"?: Database["public"]['Enums']["check_result"],"review_id": string,"sort_order": number,"template_item_id": string,"title": string
                   }
                   Update: {
-                    "automation"?: Database["public"]['Enums']["check_automation"],"code"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance"?: string,"id"?: string,"is_blocker"?: boolean,"note"?: string | null,"regulation"?: string,"result"?: Database["public"]['Enums']["check_result"],"review_id"?: string,"sort_order"?: number,"template_item_id"?: string,"title"?: string
+                    "ai_finding"?: string | null,"ai_override"?: string | null,"ai_verdict"?: Database["public"]['Enums']["ai_verdict"] | null,"automation"?: Database["public"]['Enums']["check_automation"],"code"?: string,"completed_at"?: string | null,"completed_by"?: string | null,"guidance"?: string,"id"?: string,"is_blocker"?: boolean,"note"?: string | null,"regulation"?: string,"result"?: Database["public"]['Enums']["check_result"],"review_id"?: string,"sort_order"?: number,"template_item_id"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -704,7 +742,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
+            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -824,7 +862,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
+            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
           }
         }
 } as const

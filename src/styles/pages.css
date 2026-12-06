@@ -1489,3 +1489,88 @@
     width: 150px;
   }
 }
+
+@layer components {
+  /* ---- AI pre-check ---- */
+  .tag.fail {
+    color: var(--status-fail);
+    background: color-mix(in srgb, var(--status-fail) var(--tint-status), var(--surface));
+    border-color: color-mix(in srgb, var(--status-fail) var(--tint-border), var(--surface));
+  }
+  .tag.pass {
+    color: var(--status-pass);
+    background: color-mix(in srgb, var(--status-pass) var(--tint-status), var(--surface));
+    border-color: color-mix(in srgb, var(--status-pass) var(--tint-border), var(--surface));
+  }
+  .tag.ai {
+    gap: 3px;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 25%, var(--surface));
+  }
+  .ai-check-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .ai-check-intro {
+    margin: 0 0 var(--space-3);
+  }
+  .ai-flags {
+    list-style: none;
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .ai-flags > li {
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--line);
+    border-left: 3px solid var(--status-fail);
+    border-radius: var(--radius);
+    display: grid;
+    gap: var(--space-2);
+  }
+  .ai-flags .row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ai-finding {
+    margin: 0;
+  }
+  .ai-others {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  .ai-others li {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    align-items: start;
+    gap: var(--space-2);
+  }
+  .ai-others .tag {
+    justify-content: center;
+  }
+  /* In the reviewer's checklist */
+  .ai-hint {
+    margin-top: 6px;
+    display: grid;
+    gap: 4px;
+    font-size: var(--size-small);
+  }
+  .ai-hint .row {
+    gap: 6px;
+    align-items: baseline;
+  }
+  .ai-hint .override {
+    padding-left: var(--space-2);
+    border-left: 2px solid var(--line);
+  }
+}
