@@ -123,7 +123,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
               >
                 <span className="label">{t.label}</span>
                 <span className="value">{list.length}</span>
-                <span className="sub">{t.sub(list)}</span>
+                <span className="sub" title={t.sub(list)}>{t.sub(list)}</span>
               </button>
             );
           })}

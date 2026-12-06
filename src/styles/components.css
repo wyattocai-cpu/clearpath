@@ -218,8 +218,9 @@
     --c: var(--ink);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 2px;
+    min-width: 0;
     height: var(--q-tile-height);
     padding: var(--space-3) var(--space-4);
     text-align: left;
@@ -238,6 +239,12 @@
     line-height: 1.1;
     color: var(--c);
     font-variant-numeric: tabular-nums;
+  }
+  .tile .label,
+  .tile .sub {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .tile .sub {
     font-size: var(--size-small);
