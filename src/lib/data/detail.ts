@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Asset, CheckResult, PillTone, Stage } from "@/lib/mock-data";
 import { stageLabel, stageTone } from "@/lib/mock-data";
-import { listAssets } from "./queries";
+import type { Db } from "@/lib/supabase/types";
+import { listAssets, listAssetsWith } from "./queries";
 import { type DbCategory, type DbChannel, type DbStage, PRODUCT_TO_DB, CHANNEL_TO_DB, STAGE_FROM_DB, fmtUpdated } from "./map";
 
 export type ChecklistItem = {
@@ -111,10 +112,11 @@ const PLACEMENT_LABEL: Record<string, string> = {
 };
 
 /** Everything the Review Workspace shows for one asset, or null if it doesn't exist / isn't visible. */
-export async function getAssetDetail(code: string, canReadAudit: boolean): Promise<AssetDetail | null> {
-  const asset = (await listAssets()).find((a) => a.id === code);
+export async function getAssetDetail(code: string, canReadAudit: boolean, db?: Db): Promise<AssetDetail | null> {
+  // Without a client, use the signed-in user's cookie session (the web app).
+  const asset = (await (db ? listAssetsWith(db) : listAssets())).find((a) => a.id === code);
   if (!asset?.dbId || !asset.reviewId) return null;
-  const supabase = await createClient();
+  const supabase = db ?? (await createClient());
   const now = new Date();
 
   const [review, items, comments, versions, kinds, allReviews, audit] = await Promise.all([
