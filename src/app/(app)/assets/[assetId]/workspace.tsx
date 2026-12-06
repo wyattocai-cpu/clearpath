@@ -1,87 +1,131 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState, useTransition } from "react";
 import { AlertTriangle, Download, Info, Lock, Minus, Plus, Upload } from "lucide-react";
-import { Avatar, Badge, Person, Pill, RiskPill, StagePill } from "@/components/kit";
+import { Avatar, Badge, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
-import {
-  type Asset,
-  type CheckResult,
-  type Comment,
-  type Stage,
-  COMMENTS,
-  DISCLOSURES_BY_PRODUCT,
-  STAGES,
-  auditFor,
-  checklistFor,
-  initialResults,
-  roleName,
-  versionsFor,
-} from "@/lib/mock-data";
+import { type ActionResult, type Move, addComment, brandApprove, moveReview, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
+import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
+import { type CheckResult, type Risk, type Stage, STAGES, riskTone, roleName } from "@/lib/mock-data";
 
 type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 
 const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
+const RISKS: Risk[] = ["High", "Standard", "Low"];
 
-export function Workspace({ asset }: { asset: Asset }) {
-  const currentUser = useCurrentUser();
+export function Workspace({ detail }: { detail: AssetDetail }) {
+  const { asset, review, checklist, comments, versions, disclosures, audit } = detail;
+  const me = useCurrentUser();
   const dir = useDirectory();
-  const [stage, setStage] = useState<Stage>(asset.stage);
-  const [assigneeId, setAssigneeId] = useState(asset.assigneeId);
-  const [results, setResults] = useState<Record<string, CheckResult>>(() => initialResults(asset));
-  const [notes, setNotes] = useState<Record<string, string>>(() =>
-    Object.fromEntries(COMMENTS.filter((c) => c.code).map((c) => [c.code!, c.body])),
-  );
-  const [comments, setComments] = useState<Comment[]>(() => {
-    const codes = new Set(checklistFor(asset.product, asset.channel, !!asset.affiliate).flatMap((g) => g.items.map((i) => i.code)));
-    return COMMENTS.filter((c) => !c.code || codes.has(c.code));
-  });
+  const [pending, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("checklist");
   const [version, setVersion] = useState(asset.version);
   const [compare, setCompare] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [activePin, setActivePin] = useState<number | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  const [escalating, setEscalating] = useState(false);
 
-  const groups = useMemo(() => checklistFor(asset.product, asset.channel, !!asset.affiliate), [asset]);
-  const items = groups.flatMap((g) => g.items);
-  const passed = items.filter((i) => results[i.code] === "pass" || results[i.code] === "na").length;
-  const failed = items.filter((i) => results[i.code] === "fail").length;
-  const openBlockers = items.filter((i) => i.blocker && results[i.code] !== "pass").length;
+  const stage = asset.stage;
+  const items = checklist.flatMap((g) => g.items);
+  const passed = items.filter((i) => i.result === "pass" || i.result === "na").length;
+  const failed = items.filter((i) => i.result === "fail").length;
+  const openBlockers = items.filter((i) => i.blocker && i.result !== "pass").length;
+  const openComments = comments.filter((c) => !c.resolved).length;
 
-  const readOnly = stage === "locked" || stage === "published" || stage === "expired" || version !== asset.version;
-  const isAssignee = assigneeId === currentUser.id;
+  const viewingOld = version !== asset.version;
+  const closed = stage === "locked" || stage === "published" || stage === "expired" || stage === "withdrawn";
+  const isAssignee = asset.assigneeId === me.id;
+  const isOwner = asset.ownerId === me.id;
+  /** UI hint only: the database re-checks every action. */
   const allowed = (perm: string) => {
-    const s = currentUser.can(perm);
-    return s === "on" || (s === "own" && isAssignee);
+    const s = me.can(perm);
+    return s === "on" || (s === "own" && (isAssignee || isOwner));
   };
-  const canCheck = !readOnly && allowed("checklist.complete");
-  const inReview = ["triage", "checklist", "principal", "escalation"].includes(stage);
+  const reviewing = ["checklist", "principal", "escalation"].includes(stage);
+  const canCheck = !closed && !viewingOld && reviewing && allowed("checklist.complete") && review.submittedBy !== me.id;
+  const canTriage = !closed && me.can("review.triage") !== "off";
 
-  const flash = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 2600);
-  };
-
-  const setResult = (code: string, r: CheckResult) => {
-    setResults((prev) => ({ ...prev, [code]: prev[code] === r ? "pending" : r }));
+  const flash = (text: string, error = false) => {
+    setToast({ text, error });
+    window.setTimeout(() => setToast(null), error ? 5000 : 2600);
   };
 
-  const approveLabel = currentUser.role === "PRN" ? "Final sign-off" : currentUser.role === "BRD" ? "Brand approve" : "Approve";
-  const approveBlockedReason =
+  /** Run a server action; show the database's message if it refuses. */
+  const run = (action: () => Promise<ActionResult>, success?: string) =>
+    startTransition(async () => {
+      const r = await action();
+      if (!r.ok) flash(r.error, true);
+      else if (success) flash(success);
+    });
+
+  const move = (m: Move, success: string, reason?: string) => run(() => moveReview(review.id, m, { reason }), success);
+
+  const blockedReason =
     openBlockers > 0 ? `${openBlockers} blocker${openBlockers > 1 ? "s" : ""} still open` : failed > 0 ? `${failed} item${failed > 1 ? "s" : ""} failing` : undefined;
 
-  const advance = () => {
-    const next: Stage = stage === "principal" ? "locked" : "principal";
-    setStage(next);
-    flash(next === "locked" ? "Signed off. Asset locked and audit record saved." : "Approved. Sent to principal sign-off.");
-  };
-
-  const versions = versionsFor(asset);
+  /* ---- header actions for this stage and user ---- */
+  const actions: React.ReactNode[] = [];
+  if (!viewingOld) {
+    if (stage === "submitted" && canTriage)
+      actions.push(<button key="t" type="button" className="btn primary" onClick={() => move("start_triage", "Triage started.")}>Start triage</button>);
+    if (stage === "triage" && canTriage)
+      actions.push(
+        <span key="s" title={asset.assigneeId ? undefined : "Assign a reviewer first"}>
+          <button type="button" className="btn primary" disabled={!asset.assigneeId} onClick={() => move("send_to_review", "Sent to checklist review.")}>
+            Send to checklist review
+          </button>
+        </span>,
+      );
+    if (stage === "escalation" && allowed("review.resolve_escalation"))
+      actions.push(
+        <button key="r" type="button" className="btn primary" onClick={() => move("resolve_escalation", "Escalation resolved. Sent back to the reviewer.")}>
+          Resolve escalation
+        </button>,
+      );
+    if (reviewing && stage !== "escalation" && allowed("review.escalate"))
+      actions.push(<button key="e" type="button" className="btn" onClick={() => setEscalating(true)}>Escalate</button>);
+    if (reviewing && allowed("review.request_changes"))
+      actions.push(
+        <button key="c" type="button" className="btn" onClick={() => move("request_changes", "Changes requested. The submitter has been notified.")}>
+          Request changes
+        </button>,
+      );
+    if ((stage === "checklist" || stage === "principal") && allowed("review.approve_brand") && !review.brandApprovedBy)
+      actions.push(<button key="b" type="button" className="btn" onClick={() => run(() => brandApprove(review.id), "Brand approval recorded.")}>Brand approve</button>);
+    if (stage === "checklist" && allowed("checklist.complete"))
+      actions.push(
+        <span key="a" title={blockedReason}>
+          <button type="button" className="btn primary" disabled={!!blockedReason} onClick={() => move("approve", "Approved. Sent to principal sign-off.")}>
+            Approve
+          </button>
+        </span>,
+      );
+    if (stage === "principal" && allowed("review.approve_final"))
+      actions.push(
+        <span key="f" title={blockedReason}>
+          <button type="button" className="btn primary" disabled={!!blockedReason} onClick={() => move("final_signoff", "Signed off. The asset is locked.")}>
+            Final sign-off
+          </button>
+        </span>,
+      );
+    if (stage === "locked" && allowed("asset.publish"))
+      actions.push(<button key="p" type="button" className="btn primary" onClick={() => move("publish", "Published.")}>Publish</button>);
+    if ((stage === "locked" || stage === "published") && allowed("asset.pull"))
+      actions.push(<button key="x" type="button" className="btn danger" onClick={() => move("pull", "Asset pulled from market.")}>Pull asset</button>);
+    if (!closed && isOwner && me.can("asset.withdraw") !== "off")
+      actions.push(<button key="w" type="button" className="btn ghost" onClick={() => move("withdraw", "Submission withdrawn.")}>Withdraw</button>);
+    if (stage === "revisions" && allowed("asset.submit"))
+      actions.push(
+        <Link key="u" href={`/submit?asset=${asset.id}`} className="btn primary">
+          <Upload size={14} /> Upload new version
+        </Link>,
+      );
+  }
 
   return (
-    <div className="ws">
+    <div className="ws" aria-busy={pending}>
       {/* 1. Header */}
       <header className="ws-head">
         <div className="ws-title">
@@ -92,62 +136,49 @@ export function Workspace({ asset }: { asset: Asset }) {
             <h1>{asset.name}</h1>
             <Badge>v{asset.version}</Badge>
             <StagePill stage={stage} />
-            <RiskPill risk={asset.risk} />
+            {canTriage ? (
+              <select
+                className="select ws-risk"
+                value={asset.risk}
+                onChange={(e) => run(() => updateTriage(review.id, { risk: e.target.value.toLowerCase() as "high" | "standard" | "low" }), "Risk tier updated.")}
+                aria-label="Risk tier"
+                data-tone={riskTone(asset.risk)}
+              >
+                {RISKS.map((r) => (
+                  <option key={r} value={r}>
+                    {r} risk
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <Pill tone={riskTone(asset.risk)}>{asset.risk}</Pill>
+            )}
+            {review.brandApprovedBy && <Pill tone="pass">Brand approved</Pill>}
           </div>
         </div>
         <div className="ws-assignee">
           <span className="label">Assignee</span>
-          {currentUser.can("review.triage") !== "off" && !readOnly ? (
-            <select className="select" value={assigneeId ?? ""} onChange={(e) => setAssigneeId(e.target.value || null)} aria-label="Reassign">
+          {canTriage ? (
+            <select
+              className="select"
+              value={asset.assigneeId ?? ""}
+              onChange={(e) => run(() => updateTriage(review.id, { assigneeId: e.target.value || null }), "Reassigned.")}
+              aria-label="Reassign"
+            >
               <option value="">Unassigned</option>
-              {dir.list.filter((u) => u.active && u.roles.some((r) => ["REV", "LEG", "PRN"].includes(r))).map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
+              {dir.list
+                .filter((u) => u.active && u.id !== review.submittedBy && u.roles.some((r) => ["REV", "LEG", "PRN", "BRD"].includes(r)))
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} · {roleName(u.roles[0])}
+                  </option>
+                ))}
             </select>
           ) : (
-            <Person userId={assigneeId} />
+            <Person userId={asset.assigneeId} />
           )}
         </div>
-        <div className="ws-actions">
-          {readOnly && stage === "locked" && allowed("asset.publish") && (
-            <button type="button" className="btn primary" onClick={() => (setStage("published"), flash("Published."))}>
-              Publish
-            </button>
-          )}
-          {readOnly && (stage === "published" || stage === "locked") && allowed("asset.pull") && (
-            <button type="button" className="btn danger" onClick={() => (setStage("expired"), flash("Asset pulled."))}>
-              Pull asset
-            </button>
-          )}
-          {!readOnly && inReview && (
-            <>
-              {allowed("review.escalate") && stage !== "escalation" && (
-                <button type="button" className="btn" onClick={() => (setStage("escalation"), flash("Escalated to Legal."))}>
-                  Escalate
-                </button>
-              )}
-              {allowed("review.request_changes") && (
-                <button type="button" className="btn" onClick={() => (setStage("revisions"), flash("Changes requested. Submitter notified."))}>
-                  Request changes
-                </button>
-              )}
-              {(allowed("checklist.complete") || allowed("review.approve_final")) && (
-                <span title={approveBlockedReason}>
-                  <button type="button" className="btn primary" disabled={!!approveBlockedReason} onClick={advance}>
-                    {approveLabel}
-                  </button>
-                </span>
-              )}
-            </>
-          )}
-          {stage === "revisions" && (
-            <Link href={`/submit?asset=${asset.id}`} className="btn primary">
-              <Upload size={14} /> Upload new version
-            </Link>
-          )}
-        </div>
+        <div className="ws-actions">{actions}</div>
       </header>
 
       {/* Status banners */}
@@ -155,7 +186,9 @@ export function Workspace({ asset }: { asset: Asset }) {
         <div className="banner info">
           <Lock size={14} />
           <span>
-            Locked by <strong>{dir.get(asset.assigneeId)?.name ?? "the principal"}</strong>. This version is read-only; changes create a new version.
+            Signed off by <strong>{dir.get(review.finalSignoffBy)?.name ?? "the principal"}</strong>
+            {review.finalSignoffAt && ` on ${new Date(review.finalSignoffAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}. This
+            version is read-only; changes create a new version.
           </span>
         </div>
       )}
@@ -163,7 +196,16 @@ export function Workspace({ asset }: { asset: Asset }) {
         <div className="banner warn">
           <AlertTriangle size={14} />
           <span>
-            <strong>Escalated to Legal:</strong> “Prequalify in 2 minutes” may imply a commitment to lend. Awaiting R. Okafor.
+            <strong>Escalated to Legal:</strong> {review.escalationReason ?? "No reason given."}
+          </span>
+        </div>
+      )}
+      {stage === "revisions" && (
+        <div className="banner warn">
+          <AlertTriangle size={14} />
+          <span>
+            Changes requested: {failed} failing item{failed === 1 ? "" : "s"} and {openComments} open comment{openComments === 1 ? "" : "s"}. The submitter uploads
+            a new version to continue.
           </span>
         </div>
       )}
@@ -173,7 +215,13 @@ export function Workspace({ asset }: { asset: Asset }) {
           <span>This asset was pulled. It must not be used in market.</span>
         </div>
       )}
-      {version !== asset.version && (
+      {stage === "withdrawn" && (
+        <div className="banner info">
+          <Info size={14} />
+          <span>This submission was withdrawn by its submitter.</span>
+        </div>
+      )}
+      {viewingOld && (
         <div className="banner info">
           <Info size={14} />
           <span>
@@ -188,7 +236,7 @@ export function Workspace({ asset }: { asset: Asset }) {
       {/* 2. Stage bar */}
       <ol className="stages card" aria-label="Workflow stage">
         {STAGES.map((s) => {
-          const cur = STAGE_ORDER.indexOf(stage === "expired" ? "published" : stage);
+          const cur = STAGE_ORDER.indexOf(stage === "expired" ? "published" : stage === "withdrawn" ? "submitted" : stage);
           const idx = STAGE_ORDER.indexOf(s.key);
           const skipped = asset.skipped?.includes(s.key) && idx < cur;
           const cls = skipped ? "skipped" : idx < cur ? "done" : idx === cur ? "current" : "";
@@ -200,15 +248,14 @@ export function Workspace({ asset }: { asset: Asset }) {
         })}
       </ol>
 
-      {/* Split */}
       <div className="ws-split">
         {/* 3. Viewer */}
         <section className="card flush ws-viewer" aria-label="Asset viewer">
           <div className="ws-toolbar">
-            <select className="select" style={{ width: 220 }} value={version} onChange={(e) => setVersion(Number(e.target.value))} aria-label="Version">
+            <select className="select" style={{ width: 240 }} value={version} onChange={(e) => setVersion(Number(e.target.value))} aria-label="Version">
               {versions.map((v) => (
                 <option key={v.version} value={v.version}>
-                  v{v.version} · {v.date} · {v.by}
+                  v{v.version} · {v.date} · {dir.get(v.byId)?.name ?? "—"}
                 </option>
               ))}
             </select>
@@ -216,7 +263,7 @@ export function Workspace({ asset }: { asset: Asset }) {
               <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>
                 Single
               </button>
-              <button type="button" aria-pressed={compare} onClick={() => setCompare(true)} disabled={asset.version < 2}>
+              <button type="button" aria-pressed={compare} onClick={() => setCompare(true)} disabled={version < 2}>
                 Compare v{Math.max(1, version - 1)}
               </button>
             </div>
@@ -237,12 +284,12 @@ export function Workspace({ asset }: { asset: Asset }) {
           </div>
           <div className="ws-canvas">
             <div className={`ws-creatives ${compare ? "compare" : ""}`} style={{ zoom: zoom / 100 }}>
-              {compare && <Creative asset={asset} version={version - 1} label={`v${version - 1}`} pins={[]} />}
+              {compare && <Creative detail={detail} version={version - 1} label={`v${version - 1}`} pins={[]} />}
               <Creative
-                asset={asset}
+                detail={detail}
                 version={version}
                 label={compare ? `v${version}` : undefined}
-                pins={comments.filter((c) => c.pin && !c.resolved)}
+                pins={comments.filter((c) => c.pin && !c.resolved && c.version === version)}
                 activePin={activePin}
                 onPin={(p) => {
                   setActivePin(p);
@@ -259,8 +306,8 @@ export function Workspace({ asset }: { asset: Asset }) {
             {(
               [
                 ["checklist", "Checklist", `${passed}/${items.length}`],
-                ["comments", "Comments", String(comments.filter((c) => !c.resolved).length)],
-                ["history", "History", String(asset.version)],
+                ["comments", "Comments", String(openComments)],
+                ["history", "History", String(versions.length)],
                 ["disclosures", "Disclosures", ""],
                 ["audit", "Audit trail", ""],
               ] as [Tab, string, string][]
@@ -283,77 +330,55 @@ export function Workspace({ asset }: { asset: Asset }) {
                     </span>
                   </div>
                   <div className="progress" aria-hidden>
-                    <span className="p-pass" style={{ width: `${(passed / items.length) * 100}%` }} />
-                    <span className="p-fail" style={{ width: `${(failed / items.length) * 100}%` }} />
+                    <span className="p-pass" style={{ width: `${(passed / Math.max(1, items.length)) * 100}%` }} />
+                    <span className="p-fail" style={{ width: `${(failed / Math.max(1, items.length)) * 100}%` }} />
                   </div>
-                  {!canCheck && !readOnly && (
-                    <p className="hint">Only the assigned reviewer can complete checklist items.</p>
+                  {!canCheck && !closed && (
+                    <p className="hint">
+                      {review.submittedBy === me.id
+                        ? "You submitted this asset, so you can’t review it."
+                        : !reviewing
+                          ? "Checklist items are completed during checklist review."
+                          : "Only the assigned reviewer can complete checklist items."}
+                    </p>
                   )}
                 </div>
-                {groups.map((g) => {
-                  const done = g.items.filter((i) => results[i.code] === "pass" || results[i.code] === "na").length;
-                  return (
-                    <div key={g.regulation} className="check-group">
-                      <div className="check-group-head">
-                        <h3>{g.regulation}</h3>
-                        <span className="small muted">{g.name}</span>
-                        <span className="count tnum">
-                          {done} / {g.items.length}
-                        </span>
-                      </div>
-                      <ul>
-                        {g.items.map((it) => {
-                          const r = results[it.code] ?? "pending";
-                          const pin = comments.find((c) => c.code === it.code)?.pin;
-                          return (
-                            <li key={it.code} className={`check-item ${r}`}>
-                              <div className="result-btns" role="group" aria-label={`Result for ${it.code}`}>
-                                <button type="button" className="r-pass" aria-pressed={r === "pass"} disabled={!canCheck} onClick={() => setResult(it.code, "pass")} aria-label="Pass">
-                                  ✓
-                                </button>
-                                <button type="button" className="r-fail" aria-pressed={r === "fail"} disabled={!canCheck} onClick={() => setResult(it.code, "fail")} aria-label="Fail">
-                                  ✗
-                                </button>
-                                <button type="button" className="r-na" aria-pressed={r === "na"} disabled={!canCheck} onClick={() => setResult(it.code, "na")} aria-label="Not applicable">
-                                  –
-                                </button>
-                              </div>
-                              <div>
-                                <div className="title-row">
-                                  <span className="title">{it.title}</span>
-                                  <span className="code">{it.code}</span>
-                                  {it.blocker && <span className="tag blocker">Blocker</span>}
-                                  {it.auto && <span className="tag">Auto-checked</span>}
-                                </div>
-                                <p className="guidance">{it.guidance}</p>
-                                {r === "fail" && (
-                                  <FailNote
-                                    value={notes[it.code] ?? ""}
-                                    readOnly={!canCheck}
-                                    pin={pin}
-                                    onPin={() => pin && setActivePin(pin)}
-                                    onSave={(text) => {
-                                      setNotes((n) => ({ ...n, [it.code]: text }));
-                                      if (!comments.some((c) => c.code === it.code)) {
-                                        setComments((cs) => [
-                                          { id: `c-${it.code}`, authorId: currentUser.id, when: "Just now", code: it.code, body: text },
-                                          ...cs,
-                                        ]);
-                                      }
-                                    }}
-                                  />
-                                )}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
+                {checklist.map((g) => (
+                  <div key={g.regulation} className="check-group">
+                    <div className="check-group-head">
+                      <h3>{g.regulation}</h3>
+                      <span className="small muted">{g.name}</span>
+                      <span className="count tnum">
+                        {g.items.filter((i) => i.result === "pass" || i.result === "na").length} / {g.items.length}
+                      </span>
                     </div>
-                  );
-                })}
+                    <ul>
+                      {g.items.map((it) => (
+                        <CheckRow
+                          key={it.id}
+                          item={it}
+                          editable={canCheck && !pending}
+                          pin={comments.find((c) => c.checklistItemId === it.id)?.pin ?? null}
+                          onPin={(p) => setActivePin(p)}
+                          onSet={(r, note) => run(() => setCheckResult(it.id, r, note))}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </>
             )}
-            {tab === "comments" && <CommentsTab comments={comments} setComments={setComments} activePin={activePin} setActivePin={setActivePin} />}
+            {tab === "comments" && (
+              <CommentsTab
+                comments={comments}
+                activePin={activePin}
+                setActivePin={setActivePin}
+                canComment={allowed("comment.create")}
+                onResolve={(c) => run(() => setCommentResolved(c.id, !c.resolved))}
+                onPost={(body) => run(() => addComment({ assetId: asset.dbId!, versionId: asset.versionId!, body }), "Comment posted.")}
+                pending={pending}
+              />
+            )}
             {tab === "history" && (
               <ul className="events">
                 {versions.map((v) => (
@@ -365,11 +390,13 @@ export function Workspace({ asset }: { asset: Asset }) {
                         <Pill tone={v.tone}>{v.outcome}</Pill>
                       </div>
                       <div style={{ marginTop: 4 }}>
-                        <span className="actor">{v.by}</span> <span className="role">· {v.summary}</span>
+                        <span className="actor">{dir.get(v.byId)?.name ?? "—"}</span> <span className="role">· {v.summary}</span>
                       </div>
-                      <button type="button" className="link small" onClick={() => setVersion(v.version)}>
-                        View this version
-                      </button>
+                      {v.version !== version && (
+                        <button type="button" className="link small" onClick={() => setVersion(v.version)}>
+                          View this version
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -377,7 +404,7 @@ export function Workspace({ asset }: { asset: Asset }) {
             )}
             {tab === "disclosures" && (
               <ul className="disc-list">
-                {DISCLOSURES_BY_PRODUCT[asset.product].map((d) => (
+                {disclosures.map((d) => (
                   <li key={d.kind}>
                     <div className="row">
                       <span className="strong">{d.kind}</span>
@@ -386,106 +413,168 @@ export function Workspace({ asset }: { asset: Asset }) {
                         <Pill tone={d.present ? "pass" : "fail"}>{d.present ? "Present" : "Missing"}</Pill>
                       </span>
                     </div>
-                    <p className="small muted">{d.text}</p>
+                    <p className="small muted">{d.present ? d.text : `Expected: ${d.text}`}</p>
                   </li>
                 ))}
+                {disclosures.length === 0 && <p className="muted">No disclosures are required for this product and channel.</p>}
               </ul>
             )}
-            {tab === "audit" && (
-              <>
-                <div className="row" style={{ marginBottom: 8 }}>
-                  <span className="small muted">System-written, append-only. Newest first.</span>
-                  {currentUser.can("audit.export") !== "off" && (
-                    <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => flash("Audit trail exported (CSV).")}>
+            {tab === "audit" &&
+              (audit === null ? (
+                <p className="muted">Your role can’t view the audit trail. Reviewers, Legal, principals and admins can.</p>
+              ) : (
+                <>
+                  <div className="row" style={{ marginBottom: 8 }}>
+                    <span className="small muted">System-written, append-only. Newest first.</span>
+                    <a className="btn sm" style={{ marginLeft: "auto" }} href={`/api/audit/${asset.id}`} download>
                       <Download size={12} /> Export
-                    </button>
-                  )}
-                </div>
-                <ul className="events">
-                  {auditFor(asset).map((e, i) => {
-                    const u = dir.get(e.actorId);
-                    return (
-                      <li key={i}>
-                        <time>{e.at}</time>
-                        <div>
-                          <span className="actor">{u?.name}</span> <span className="role">({u ? roleName(u.roles[0]) : ""})</span>
-                          <div className="row" style={{ marginTop: 2 }}>
-                            <code>{e.action}</code>
-                            {e.code && <code className="muted">{e.code}</code>}
-                            {e.version && <Badge>v{e.version}</Badge>}
+                    </a>
+                  </div>
+                  <ul className="events">
+                    {audit.map((e) => {
+                      const u = dir.get(e.actorId);
+                      return (
+                        <li key={e.id}>
+                          <time>{e.at}</time>
+                          <div>
+                            <span className="actor">{u?.name ?? "System"}</span> {u && <span className="role">({roleName(u.roles[0])})</span>}
+                            <div className="row" style={{ marginTop: 2, flexWrap: "wrap" }}>
+                              <code>{e.action}</code>
+                              {e.target && <code className="muted">{e.target}</code>}
+                              {e.version && <Badge>v{e.version}</Badge>}
+                            </div>
                           </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              ))}
           </div>
         </section>
       </div>
 
+      {escalating && (
+        <EscalateDialog
+          onCancel={() => setEscalating(false)}
+          onSubmit={(reason) => {
+            setEscalating(false);
+            move("escalate", "Escalated to Legal.", reason);
+          }}
+        />
+      )}
+
       {toast && (
-        <div className="toast" role="status">
-          {toast}
+        <div className={`toast ${toast.error ? "error" : ""}`} role={toast.error ? "alert" : "status"}>
+          {toast.text}
         </div>
       )}
     </div>
   );
 }
 
-function FailNote({ value, readOnly, pin, onPin, onSave }: { value: string; readOnly: boolean; pin?: number; onPin: () => void; onSave: (t: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(!value);
-  if (!editing || readOnly) {
-    return (
-      <div className="note">
-        {value || <span className="muted">No note yet.</span>}{" "}
-        {pin && (
-          <button type="button" className="link" onClick={onPin}>
-            See pin {pin}
-          </button>
-        )}
-        {!readOnly && (
-          <button type="button" className="link" style={{ marginLeft: 8 }} onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        )}
-      </div>
-    );
-  }
+function CheckRow({
+  item,
+  editable,
+  pin,
+  onPin,
+  onSet,
+}: {
+  item: ChecklistItem;
+  editable: boolean;
+  pin: number | null;
+  onPin: (p: number) => void;
+  onSet: (r: CheckResult, note?: string) => void;
+}) {
+  const [noting, setNoting] = useState(false);
+  const [draft, setDraft] = useState(item.note ?? "");
+  const r = item.result;
+  const click = (next: CheckResult) => {
+    if (next === r) return onSet("pending");
+    if (next === "fail") return setNoting(true); // a failure needs a note
+    onSet(next);
+  };
   return (
-    <div className="note">
-      <textarea className="textarea" placeholder="Why does this fail? This becomes a comment linked to the item." value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-      <div className="row" style={{ marginTop: 6 }}>
-        <button
-          type="button"
-          className="btn sm primary"
-          disabled={!draft.trim()}
-          onClick={() => {
-            onSave(draft.trim());
-            setEditing(false);
-          }}
-        >
-          Save note
+    <li className={`check-item ${r}`}>
+      <div className="result-btns" role="group" aria-label={`Result for ${item.code}`}>
+        <button type="button" className="r-pass" aria-pressed={r === "pass"} disabled={!editable} onClick={() => click("pass")} aria-label="Pass">
+          ✓
+        </button>
+        <button type="button" className="r-fail" aria-pressed={r === "fail"} disabled={!editable} onClick={() => click("fail")} aria-label="Fail">
+          ✗
+        </button>
+        <button type="button" className="r-na" aria-pressed={r === "na"} disabled={!editable} onClick={() => click("na")} aria-label="Not applicable">
+          –
         </button>
       </div>
-    </div>
+      <div>
+        <div className="title-row">
+          <span className="title">{item.title}</span>
+          <span className="code">{item.code}</span>
+          {item.blocker && <span className="tag blocker">Blocker</span>}
+          {item.auto && <span className="tag">Auto-checked</span>}
+        </div>
+        <p className="guidance">{item.guidance}</p>
+        {noting ? (
+          <div className="note">
+            <textarea
+              className="textarea"
+              placeholder="Why does this fail? This becomes a comment linked to the item."
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              autoFocus
+            />
+            <div className="row" style={{ marginTop: 6 }}>
+              <button
+                type="button"
+                className="btn sm primary"
+                disabled={!draft.trim()}
+                onClick={() => {
+                  onSet("fail", draft.trim());
+                  setNoting(false);
+                }}
+              >
+                Mark failed
+              </button>
+              <button type="button" className="btn sm ghost" onClick={() => setNoting(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          r === "fail" && (
+            <div className="note">
+              {item.note || <span className="muted">No note.</span>}{" "}
+              {pin && (
+                <button type="button" className="link" onClick={() => onPin(pin)}>
+                  See pin {pin}
+                </button>
+              )}
+            </div>
+          )
+        )}
+      </div>
+    </li>
   );
 }
 
 function CommentsTab({
   comments,
-  setComments,
   activePin,
   setActivePin,
+  canComment,
+  onResolve,
+  onPost,
+  pending,
 }: {
-  comments: Comment[];
-  setComments: (fn: (c: Comment[]) => Comment[]) => void;
+  comments: CommentItem[];
   activePin: number | null;
   setActivePin: (p: number | null) => void;
+  canComment: boolean;
+  onResolve: (c: CommentItem) => void;
+  onPost: (body: string) => void;
+  pending: boolean;
 }) {
-  const currentUser = useCurrentUser();
   const dir = useDirectory();
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
   const [draft, setDraft] = useState("");
@@ -510,34 +599,32 @@ function CommentsTab({
                 <Avatar name={u?.name} />
                 <div>
                   <div className="head">
-                    <span className="strong">{u?.name}</span>
+                    <span className="strong">{u?.name ?? "—"}</span>
                     <span className="when">{c.when}</span>
                     {c.code && <Pill tone="fail">{c.code}</Pill>}
+                    <Badge>v{c.version}</Badge>
                     {c.pin && (
-                      <button type="button" className="link small" onClick={() => setActivePin(c.pin!)}>
+                      <button type="button" className="link small" onClick={() => setActivePin(c.pin)}>
                         Pin {c.pin}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="link small"
-                      style={{ marginLeft: "auto" }}
-                      onClick={() => setComments((cs) => cs.map((x) => (x.id === c.id ? { ...x, resolved: !x.resolved } : x)))}
-                    >
-                      {c.resolved ? "Reopen" : "Resolve"}
-                    </button>
+                    {canComment && (
+                      <button type="button" className="link small" style={{ marginLeft: "auto" }} onClick={() => onResolve(c)}>
+                        {c.resolved ? "Reopen" : "Resolve"}
+                      </button>
+                    )}
                   </div>
                   <p className="body">{c.body}</p>
                 </div>
               </div>
-              {c.replies?.map((r, i) => {
+              {c.replies.map((r) => {
                 const ru = dir.get(r.authorId);
                 return (
-                  <div key={i} className="comment reply">
+                  <div key={r.id} className="comment reply">
                     <Avatar name={ru?.name} />
                     <div>
                       <div className="head">
-                        <span className="strong">{ru?.name}</span>
+                        <span className="strong">{ru?.name ?? "—"}</span>
                         <span className="when">{r.when}</span>
                       </div>
                       <p className="body">{r.body}</p>
@@ -548,56 +635,99 @@ function CommentsTab({
             </li>
           );
         })}
-        {list.length === 0 && <p className="muted" style={{ padding: "16px 0" }}>No {filter} comments.</p>}
+        {list.length === 0 && <p className="muted" style={{ padding: "16px 0" }}>No {filter === "all" ? "" : filter} comments.</p>}
       </ul>
+      {canComment ? (
+        <form
+          className="ws-compose"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draft.trim()) return;
+            onPost(draft.trim());
+            setDraft("");
+            setFilter("open");
+          }}
+        >
+          <textarea className="textarea" placeholder="Add a comment… mention someone with @Full Name" value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <button type="submit" className="btn sm primary" disabled={!draft.trim() || pending}>
+            Comment
+          </button>
+        </form>
+      ) : (
+        <p className="hint" style={{ marginTop: 12 }}>Your role can’t comment on this asset.</p>
+      )}
+    </>
+  );
+}
+
+function EscalateDialog({ onCancel, onSubmit }: { onCancel: () => void; onSubmit: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
+  return (
+    <>
+      <div className="scrim" style={{ inset: 0 }} onClick={onCancel} />
       <form
-        className="ws-compose"
+        className="card perm-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Escalate to Legal"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!draft.trim()) return;
-          setComments((cs) => [...cs, { id: `c-${Date.now()}`, authorId: currentUser.id, when: "Just now", body: draft.trim() }]);
-          setDraft("");
-          setFilter("open");
+          if (reason.trim()) onSubmit(reason.trim());
         }}
       >
-        <textarea className="textarea" placeholder="Add a comment… use @ to mention" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <button type="submit" className="btn sm primary" disabled={!draft.trim()}>
-          Comment
-        </button>
+        <h2>Escalate to Legal</h2>
+        <p className="muted" style={{ margin: "6px 0 12px" }}>
+          Legal is notified and the review is assigned to them. Say what needs a legal view.
+        </p>
+        <textarea
+          className="textarea"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          autoFocus
+          placeholder="e.g. The headline may read as a commitment to lend."
+        />
+        <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+          <button type="button" className="btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={!reason.trim()}>
+            Escalate
+          </button>
+        </div>
       </form>
     </>
   );
 }
 
-/** Stand-in for the real asset render (image / PDF / sandboxed HTML email). */
+/** Stand-in for the real asset render (image / PDF / sandboxed HTML email) until files are uploaded. */
 function Creative({
-  asset,
+  detail,
   version,
   label,
   pins,
   activePin,
   onPin,
 }: {
-  asset: Asset;
+  detail: AssetDetail;
   version: number;
   label?: string;
-  pins: Comment[];
+  pins: CommentItem[];
   activePin?: number | null;
   onPin?: (p: number) => void;
 }) {
+  const { asset, disclosures } = detail;
   const old = version < asset.version;
-  const disclosures = DISCLOSURES_BY_PRODUCT[asset.product];
   return (
     <div className="creative-wrap">
       {label && <div className="label" style={{ marginBottom: 6 }}>{label}</div>}
       <div className="creative">
         <div className="cr-brand">Clearpath</div>
         <div className="cr-hero">
-          <div className="cr-headline">{old ? asset.headline : heroCopy(asset)}</div>
+          <div className="cr-headline">{asset.name}</div>
           <div className="cr-cta">{asset.product === "Mortgage prequal" ? "Check your options" : "See if you’re pre-qualified"}</div>
         </div>
         <div className="cr-stats">
-          {statsFor(asset).map(([v, l]) => (
+          {statsFor(asset.product).map(([v, l]) => (
             <div key={l}>
               <div className="cr-stat">{v}</div>
               <div className="cr-stat-l">{l}</div>
@@ -627,9 +757,9 @@ function Creative({
             key={c.id}
             type="button"
             className={`pin ${activePin === c.pin ? "active" : ""}`}
-            style={c.pin === 1 ? { top: "16%", left: "70%" } : { bottom: "4%", left: "58%" }}
+            style={{ left: `${(c.anchor?.x ?? 0.5) * 100}%`, top: `${(c.anchor?.y ?? 0.5) * 100}%` }}
             onClick={() => onPin?.(c.pin!)}
-            aria-label={`Comment pin ${c.pin}: ${c.code ?? ""}`}
+            aria-label={`Comment pin ${c.pin}${c.code ? `: ${c.code}` : ""}`}
           >
             {c.pin}
           </button>
@@ -639,13 +769,8 @@ function Creative({
   );
 }
 
-function heroCopy(a: Asset): string {
-  if (a.id === "AST-2041") return "0% intro APR on balance transfers for 15 months";
-  return a.headline;
-}
-
-function statsFor(a: Asset): [string, string][] {
-  if (a.product === "Credit card") return [["0%", "Intro APR"], ["$0", "Annual fee"], ["1.5%", "Cash back"]];
-  if (a.product === "Personal loan") return [["8.99%", "APR from"], ["$50k", "Borrow up to"], ["2 min", "To check rate"]];
+function statsFor(product: string): [string, string][] {
+  if (product === "Credit card") return [["0%", "Intro APR"], ["$0", "Annual fee"], ["1.5%", "Cash back"]];
+  if (product === "Personal loan") return [["8.99%", "APR from"], ["$50k", "Borrow up to"], ["2 min", "To check rate"]];
   return [["2 min", "To prequalify"], ["No", "Credit impact"], ["CA", "Licensed"]];
 }

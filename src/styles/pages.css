@@ -909,3 +909,33 @@
     white-space: nowrap;
   }
 }
+
+@layer assembly {
+  .toast.error {
+    background: var(--status-fail);
+  }
+  .ws-risk {
+    width: auto;
+    height: 20px;
+    padding: 0 22px 0 8px;
+    border-radius: var(--radius-pill);
+    font-size: var(--size-small);
+    font-weight: var(--weight-strong);
+    background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
+  }
+  .ws-risk[data-tone="fail"] {
+    color: var(--status-fail);
+    border-color: color-mix(in srgb, var(--status-fail) var(--tint-border), var(--surface));
+    background-color: color-mix(in srgb, var(--status-fail) var(--tint-status), var(--surface));
+  }
+  .ws-risk[data-tone="pass"] {
+    color: var(--status-pass);
+    border-color: color-mix(in srgb, var(--status-pass) var(--tint-border), var(--surface));
+    background-color: color-mix(in srgb, var(--status-pass) var(--tint-status), var(--surface));
+  }
+  .ws[aria-busy="true"] .ws-actions,
+  .ws[aria-busy="true"] .ws-panel-body {
+    opacity: 0.7;
+    transition: opacity 0.2s;
+  }
+}

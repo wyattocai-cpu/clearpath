@@ -1,0 +1,188 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database.types";
+
+type DbStage = Database["public"]["Enums"]["workflow_stage"];
+type DbRisk = Database["public"]["Enums"]["risk_tier"];
+type CheckResult = Database["public"]["Enums"]["check_result"];
+
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** The database enforces every rule; its messages are written for people, so pass them through. */
+function fail(message: string | undefined): ActionResult {
+  return { ok: false, error: message?.replace(/^.*?ERROR:\s*/, "") || "Something went wrong." };
+}
+
+function done(): ActionResult {
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+async function firstActiveWithRole(supabase: Awaited<ReturnType<typeof createClient>>, role: Database["public"]["Enums"]["app_role"]) {
+  const { data } = await supabase.from("user_roles").select("user_id, profiles!user_roles_user_id_fkey(active, full_name)").eq("role", role);
+  return data?.filter((r) => r.profiles?.active).sort((a, b) => (a.profiles!.full_name < b.profiles!.full_name ? -1 : 1))[0]?.user_id ?? null;
+}
+
+/* ---------------- Checklist ---------------- */
+
+/** Set a checklist result. A failure needs a note, which also becomes a comment linked to the item. */
+export async function setCheckResult(itemId: string, result: CheckResult, note?: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const cleanNote = note?.trim() || null;
+  const { data: item, error } = await supabase
+    .from("review_checklist_items")
+    .update({ result, ...(result === "fail" ? { note: cleanNote } : {}) })
+    .eq("id", itemId)
+    .select("id, code, review_id, reviews(asset_id, version_id)")
+    .single();
+  if (error) return fail(error.code === "PGRST116" ? "You can’t change this checklist item." : error.message);
+
+  if (result === "fail" && cleanNote && item.reviews) {
+    const { data: me } = await supabase.auth.getClaims();
+    const { data: existing } = await supabase.from("comments").select("id").eq("checklist_item_id", itemId).limit(1);
+    if (!existing?.length && me?.claims?.sub) {
+      await supabase.from("comments").insert({
+        asset_id: item.reviews.asset_id,
+        version_id: item.reviews.version_id,
+        author_id: me.claims.sub,
+        body: cleanNote,
+        checklist_item_id: itemId,
+      });
+    }
+  }
+  return done();
+}
+
+/* ---------------- Comments ---------------- */
+
+export async function addComment(input: {
+  assetId: string;
+  versionId: string;
+  body: string;
+  parentId?: string;
+  checklistItemId?: string;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const body = input.body.trim();
+  if (!body) return fail("Write something first.");
+  const { data: me } = await supabase.auth.getClaims();
+  if (!me?.claims?.sub) return fail("Your session has expired. Sign in again.");
+
+  // @Full Name mentions → notifications (written by a DB trigger).
+  const { data: people } = await supabase.from("profiles").select("id, full_name").eq("active", true);
+  const mentions = (people ?? []).filter((p) => body.includes(`@${p.full_name}`)).map((p) => p.id);
+
+  const { error } = await supabase.from("comments").insert({
+    asset_id: input.assetId,
+    version_id: input.versionId,
+    author_id: me.claims.sub,
+    body,
+    parent_id: input.parentId ?? null,
+    checklist_item_id: input.checklistItemId ?? null,
+    mentions,
+  });
+  if (error) return fail(error.code === "42501" ? "You can’t comment on this asset." : error.message);
+  return done();
+}
+
+export async function setCommentResolved(commentId: string, resolved: boolean): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error, count } = await supabase
+    .from("comments")
+    .update({ resolved_at: resolved ? new Date().toISOString() : null }, { count: "exact" })
+    .eq("id", commentId);
+  if (error) return fail(error.message);
+  if (!count) return fail("You can’t resolve this comment.");
+  return done();
+}
+
+/* ---------------- Workflow ---------------- */
+
+export type Move =
+  | "start_triage"
+  | "send_to_review"
+  | "approve"
+  | "final_signoff"
+  | "request_changes"
+  | "escalate"
+  | "resolve_escalation"
+  | "publish"
+  | "pull"
+  | "withdraw";
+
+/** Move a review to its next stage. Who may do what is enforced by the reviews_guard trigger. */
+export async function moveReview(reviewId: string, move: Move, opts: { reason?: string } = {}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: rv } = await supabase.from("reviews").select("id, stage, assignee_id, version_id").eq("id", reviewId).single();
+  if (!rv) return fail("This review isn’t available to you.");
+
+  const patch: Database["public"]["Tables"]["reviews"]["Update"] = {};
+  const to: Record<Move, DbStage> = {
+    start_triage: "triage",
+    send_to_review: "checklist_review",
+    approve: "principal_signoff",
+    final_signoff: "locked",
+    request_changes: "revisions",
+    escalate: "escalation",
+    resolve_escalation: "checklist_review",
+    publish: "published",
+    pull: "expired",
+    withdraw: "withdrawn",
+  };
+  patch.stage = to[move];
+
+  if (move === "send_to_review" && !rv.assignee_id) return fail("Assign a reviewer first.");
+  if (move === "approve") {
+    // Hand to the principal for final sign-off.
+    const principal = await firstActiveWithRole(supabase, "principal");
+    if (principal) patch.assignee_id = principal;
+  }
+  if (move === "escalate") {
+    if (!opts.reason?.trim()) return fail("Say why this needs Legal.");
+    patch.escalation_reason = opts.reason.trim();
+    const legal = await firstActiveWithRole(supabase, "legal");
+    if (legal) patch.assignee_id = legal;
+  }
+  if (move === "resolve_escalation") {
+    // Back to whoever escalated it.
+    const { data: ev } = await supabase
+      .from("audit_events")
+      .select("actor_id")
+      .eq("version_id", rv.version_id)
+      .eq("action", "review.stage")
+      .eq("target", "escalation")
+      .order("id", { ascending: false })
+      .limit(1);
+    if (ev?.[0]?.actor_id) patch.assignee_id = ev[0].actor_id;
+  }
+
+  const { error, count } = await supabase.from("reviews").update(patch, { count: "exact" }).eq("id", reviewId);
+  if (error) return fail(error.message);
+  if (!count) return fail("You can’t change this review.");
+  return done();
+}
+
+export async function updateTriage(reviewId: string, patch: { assigneeId?: string | null; risk?: DbRisk }): Promise<ActionResult> {
+  const supabase = await createClient();
+  const update: Database["public"]["Tables"]["reviews"]["Update"] = {};
+  if (patch.assigneeId !== undefined) update.assignee_id = patch.assigneeId;
+  if (patch.risk) update.risk_tier = patch.risk;
+  const { error, count } = await supabase.from("reviews").update(update, { count: "exact" }).eq("id", reviewId);
+  if (error) return fail(error.message);
+  if (!count) return fail("You can’t triage this review.");
+  return done();
+}
+
+export async function brandApprove(reviewId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: me } = await supabase.auth.getClaims();
+  const { error, count } = await supabase
+    .from("reviews")
+    .update({ brand_approved_by: me?.claims?.sub ?? null }, { count: "exact" })
+    .eq("id", reviewId);
+  if (error) return fail(error.message);
+  if (!count) return fail("You can’t give brand approval on this review.");
+  return done();
+}

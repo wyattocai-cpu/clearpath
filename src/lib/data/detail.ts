@@ -1,0 +1,239 @@
+import { createClient } from "@/lib/supabase/server";
+import type { Asset, CheckResult, PillTone, Stage } from "@/lib/mock-data";
+import { stageLabel, stageTone } from "@/lib/mock-data";
+import { listAssets } from "./queries";
+import { type DbCategory, type DbChannel, type DbStage, PRODUCT_TO_DB, CHANNEL_TO_DB, STAGE_FROM_DB, fmtUpdated } from "./map";
+
+export type ChecklistItem = {
+  id: string;
+  code: string;
+  title: string;
+  guidance: string;
+  blocker: boolean;
+  auto: boolean;
+  result: CheckResult;
+  note: string | null;
+  completedBy: string | null;
+};
+export type ChecklistGroup = { regulation: string; name: string; items: ChecklistItem[] };
+
+export type CommentItem = {
+  id: string;
+  authorId: string;
+  when: string;
+  body: string;
+  code: string | null;
+  checklistItemId: string | null;
+  anchor: { x: number; y: number } | null;
+  pin: number | null;
+  resolved: boolean;
+  version: number;
+  replies: { id: string; authorId: string; when: string; body: string }[];
+};
+
+export type VersionItem = {
+  id: string;
+  version: number;
+  date: string;
+  byId: string;
+  summary: string;
+  outcome: string;
+  tone: PillTone;
+};
+
+export type DisclosureItem = { kind: string; text: string; placement: string; present: boolean };
+
+export type AuditItem = { id: number; at: string; actorId: string | null; action: string; target: string | null; version: number | null };
+
+export type AssetDetail = {
+  asset: Asset;
+  review: {
+    id: string;
+    escalationReason: string | null;
+    finalSignoffBy: string | null;
+    finalSignoffAt: string | null;
+    brandApprovedBy: string | null;
+    submittedBy: string | null;
+  };
+  checklist: ChecklistGroup[];
+  comments: CommentItem[];
+  versions: VersionItem[];
+  disclosures: DisclosureItem[];
+  /** null when the user may not read the audit trail. */
+  audit: AuditItem[] | null;
+};
+
+function fmtWhen(ts: string, now = new Date()): string {
+  const day = fmtUpdated(ts, now);
+  const time = new Date(ts).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return `${day} ${time}`;
+}
+
+function fmtStamp(ts: string): string {
+  const d = new Date(ts);
+  return `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" })} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}`;
+}
+
+const PLACEMENT_LABEL: Record<string, string> = {
+  below_headline: "Below headline",
+  near_cta: "Near CTA",
+  footer: "Footer",
+  top_of_page: "Top of page",
+};
+
+/** Everything the Review Workspace shows for one asset, or null if it doesn't exist / isn't visible. */
+export async function getAssetDetail(code: string, canReadAudit: boolean): Promise<AssetDetail | null> {
+  const asset = (await listAssets()).find((a) => a.id === code);
+  if (!asset?.dbId || !asset.reviewId) return null;
+  const supabase = await createClient();
+  const now = new Date();
+
+  const [review, items, comments, versions, kinds, discs, audit] = await Promise.all([
+    supabase
+      .from("reviews")
+      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, asset_versions(submitted_by)")
+      .eq("id", asset.reviewId)
+      .single(),
+    supabase
+      .from("review_checklist_items")
+      .select("id, code, regulation, title, guidance, is_blocker, automation, result, note, completed_by, sort_order, checklist_template_items(checklist_templates(name))")
+      .eq("review_id", asset.reviewId)
+      .order("sort_order"),
+    supabase
+      .from("comments")
+      .select("id, author_id, body, created_at, parent_id, anchor, resolved_at, checklist_item_id, review_checklist_items(code), asset_versions(version)")
+      .eq("asset_id", asset.dbId)
+      .order("created_at"),
+    supabase
+      .from("asset_versions")
+      .select("id, version, created_at, submitted_by, change_summary, reviews(stage)")
+      .eq("asset_id", asset.dbId)
+      .order("version", { ascending: false }),
+    supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
+    supabase.from("version_disclosures").select("kind_id, text, placement").eq("version_id", asset.versionId!),
+    canReadAudit
+      ? supabase
+          .from("audit_events")
+          .select("id, created_at, actor_id, action, target, asset_versions(version)")
+          .eq("asset_id", asset.dbId)
+          .order("id", { ascending: false })
+          .limit(200)
+      : Promise.resolve({ data: null }),
+  ]);
+
+  if (!review.data) return null;
+
+  /* checklist, grouped by regulation in template order */
+  const groups = new Map<string, ChecklistGroup>();
+  for (const it of items.data ?? []) {
+    const g = groups.get(it.regulation) ?? {
+      regulation: it.regulation,
+      name: it.checklist_template_items?.checklist_templates?.name ?? it.regulation,
+      items: [],
+    };
+    g.items.push({
+      id: it.id,
+      code: it.code,
+      title: it.title,
+      guidance: it.guidance,
+      blocker: it.is_blocker,
+      auto: it.automation !== "manual",
+      result: it.result,
+      note: it.note,
+      completedBy: it.completed_by,
+    });
+    groups.set(it.regulation, g);
+  }
+
+  /* comments: top-level with replies; pins numbered in order of creation */
+  const top: CommentItem[] = [];
+  const byId = new Map<string, CommentItem>();
+  let pin = 0;
+  for (const c of comments.data ?? []) {
+    if (c.parent_id) {
+      byId.get(c.parent_id)?.replies.push({ id: c.id, authorId: c.author_id, when: fmtWhen(c.created_at, now), body: c.body });
+      continue;
+    }
+    const anchor = c.anchor as { x?: number; y?: number } | null;
+    const item: CommentItem = {
+      id: c.id,
+      authorId: c.author_id,
+      when: fmtWhen(c.created_at, now),
+      body: c.body,
+      code: c.review_checklist_items?.code ?? null,
+      checklistItemId: c.checklist_item_id,
+      anchor: anchor && typeof anchor.x === "number" && typeof anchor.y === "number" ? { x: anchor.x, y: anchor.y } : null,
+      pin: null,
+      resolved: !!c.resolved_at,
+      version: c.asset_versions?.version ?? asset.version,
+      replies: [],
+    };
+    if (item.anchor) item.pin = ++pin;
+    byId.set(c.id, item);
+    top.push(item);
+  }
+
+  /* versions with each review's outcome */
+  const versionItems: VersionItem[] = (versions.data ?? []).map((v) => {
+    const raw = (Array.isArray(v.reviews) ? v.reviews[0]?.stage : (v.reviews as { stage: DbStage } | null)?.stage) as DbStage | undefined;
+    const st: Stage = raw ? STAGE_FROM_DB[raw] : "submitted";
+    const superseded = raw === "superseded";
+    return {
+      id: v.id,
+      version: v.version,
+      date: fmtUpdated(v.created_at, now),
+      byId: v.submitted_by,
+      summary: v.change_summary,
+      outcome: superseded ? "Replaced by a newer version" : raw === "revisions" ? "Changes requested" : stageLabel(st),
+      tone: superseded ? "plain" : raw === "revisions" ? "warn" : stageTone(st),
+    };
+  });
+
+  /* required disclosures for this product / channel / affiliate status */
+  const cat: DbCategory = PRODUCT_TO_DB[asset.product];
+  const ch: DbChannel = CHANNEL_TO_DB[asset.channel];
+  const isAffiliate = !!asset.affiliate || asset.channel === "Affiliate page";
+  const present = new Map((discs.data ?? []).map((d) => [d.kind_id, d]));
+  const disclosures: DisclosureItem[] = (kinds.data ?? [])
+    .filter(
+      (k) =>
+        (!k.applies_products || k.applies_products.includes(cat)) &&
+        (!k.applies_channels || k.applies_channels.includes(ch)) &&
+        (!k.affiliate_only || isAffiliate),
+    )
+    .map((k) => {
+      const d = present.get(k.id);
+      return {
+        kind: k.name,
+        text: d?.text ?? k.default_text ?? "",
+        placement: d ? PLACEMENT_LABEL[d.placement] ?? d.placement : "Not provided",
+        present: !!d,
+      };
+    });
+
+  const rv = review.data;
+  return {
+    asset,
+    review: {
+      id: rv.id,
+      escalationReason: rv.escalation_reason,
+      finalSignoffBy: rv.final_signoff_by,
+      finalSignoffAt: rv.final_signoff_at,
+      brandApprovedBy: rv.brand_approved_by,
+      submittedBy: rv.asset_versions?.submitted_by ?? null,
+    },
+    checklist: [...groups.values()],
+    comments: top,
+    versions: versionItems,
+    disclosures,
+    audit:
+      audit.data?.map((e) => ({
+        id: e.id,
+        at: fmtStamp(e.created_at),
+        actorId: e.actor_id,
+        action: e.action,
+        target: e.target,
+        version: e.asset_versions?.version ?? null,
+      })) ?? null,
+  };
+}
