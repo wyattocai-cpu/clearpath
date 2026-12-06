@@ -765,24 +765,26 @@ function CheckRow({
   const aiExpanded = aiOpen || aiShown;
   const [draft, setDraft] = useState(item.note ?? "");
   const r = item.result;
+  // While the note form is open, ✕ shows as chosen (the failure saves once it has a note).
+  const shown: CheckResult = noting ? "fail" : r;
   const click = (next: CheckResult) => {
-    // A failure needs a note: ✕ opens the note form (clicking it again closes it).
+    // A failure needs a note: ✕ opens the note form; clicking it again closes it.
     if (next === "fail" && r !== "fail") return setNoting(!noting);
-    // Any other choice closes the note form.
+    // Any other choice closes the form and applies directly, so ✕ ↔ ✓ is one click either way.
     setNoting(false);
-    if (next === r) return onSet("pending");
-    onSet(next);
+    if (next === shown) return onSet("pending"); // clicking the chosen button clears it
+    if (next !== r) onSet(next);
   };
   return (
     <li className={`check-item ${r}`}>
       <div className="result-btns" role="group" aria-label={`Result for ${item.code}`}>
-        <button type="button" className="r-pass" aria-pressed={r === "pass"} disabled={!editable} onClick={() => click("pass")} aria-label="Pass">
+        <button type="button" className="r-pass" aria-pressed={shown === "pass"} disabled={!editable} onClick={() => click("pass")} aria-label="Pass">
           <Check size={14} strokeWidth={2.5} aria-hidden />
         </button>
-        <button type="button" className="r-fail" aria-pressed={r === "fail"} disabled={!editable} onClick={() => click("fail")} aria-label="Fail">
+        <button type="button" className="r-fail" aria-pressed={shown === "fail"} disabled={!editable} onClick={() => click("fail")} aria-label="Fail">
           <X size={14} strokeWidth={2.5} aria-hidden />
         </button>
-        <button type="button" className="r-na" aria-pressed={r === "na"} disabled={!editable} onClick={() => click("na")} aria-label="Not applicable">
+        <button type="button" className="r-na" aria-pressed={shown === "na"} disabled={!editable} onClick={() => click("na")} aria-label="Not applicable">
           <Minus size={14} strokeWidth={2.5} aria-hidden />
         </button>
       </div>
