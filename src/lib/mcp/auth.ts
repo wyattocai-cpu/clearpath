@@ -24,10 +24,13 @@ export type AuthFailure = {
 export const SESSION_MAX_SECONDS = 60 * 60;
 
 /**
- * Development only: accept a web session's access token (pasted from the browser) instead of an
- * OAuth token, to try the tools before the OAuth server is enabled. Never on in production.
+ * Testing only: accept a web session's access token (pasted from the browser) instead of an OAuth
+ * token, to try the tools before the OAuth server is enabled. Opt-in with MCP_ALLOW_WEB_TOKENS=1,
+ * and only locally or on a Vercel preview, never in production. Such sessions aren't read-only in
+ * the database (no client_id claim); the tools themselves still only read.
  */
-const allowWebTokens = process.env.NODE_ENV !== "production" && process.env.MCP_ALLOW_WEB_TOKENS === "1";
+const allowWebTokens =
+  process.env.MCP_ALLOW_WEB_TOKENS === "1" && (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview");
 
 /** Check the bearer token and load the user it belongs to. Every query then runs as that user, under RLS. */
 export async function authenticate(req: Request): Promise<{ ok: true; ctx: McpContext } | ({ ok: false } & AuthFailure)> {
