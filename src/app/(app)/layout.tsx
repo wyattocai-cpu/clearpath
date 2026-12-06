@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell/shell";
 import { UserProvider } from "@/components/user-context";
 import { getSessionUser } from "@/lib/auth/session";
+import { listAssets, listNotifications, listUsers } from "@/lib/data/queries";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -16,9 +17,13 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
   // The proxy already redirects signed-out requests; this covers expired sessions.
   if (!user) redirect("/login");
+  const [users, notifications, assets] = await Promise.all([listUsers(), listNotifications(), listAssets()]);
+  const needsMyReview = assets.filter((a) => a.assigneeId === user.id && ["triage", "checklist", "principal", "escalation"].includes(a.stage)).length;
   return (
-    <UserProvider user={user}>
-      <Shell>{children}</Shell>
+    <UserProvider user={user} users={users}>
+      <Shell queueCount={needsMyReview} notifications={notifications} assetNames={Object.fromEntries(assets.map((a) => [a.id, a.name]))}>
+        {children}
+      </Shell>
     </UserProvider>
   );
 }

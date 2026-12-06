@@ -876,3 +876,36 @@
     margin: var(--space-2) 0;
   }
 }
+
+@layer assembly {
+  .notif-item.read {
+    opacity: 0.6;
+  }
+}
+
+@layer assembly {
+  .page-loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--region-gap);
+  }
+  .skeleton {
+    border-radius: var(--radius);
+    background: linear-gradient(90deg, var(--line) 0%, color-mix(in srgb, var(--line) 40%, var(--surface)) 50%, var(--line) 100%);
+    background-size: 200% 100%;
+    animation: skeleton 1.4s ease-in-out infinite;
+    opacity: 0.6;
+  }
+  @keyframes skeleton {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

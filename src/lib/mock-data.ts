@@ -89,7 +89,8 @@ export type Stage =
   | "principal"
   | "locked"
   | "published"
-  | "expired";
+  | "expired"
+  | "withdrawn";
 
 export const STAGES: { key: Stage; label: string }[] = [
   { key: "submitted", label: "Submitted" },
@@ -107,6 +108,7 @@ export const BOARD_STAGES: Stage[] = ["submitted", "triage", "checklist", "revis
 export function stageLabel(stage: Stage): string {
   if (stage === "locked") return "Approved";
   if (stage === "expired") return "Expired";
+  if (stage === "withdrawn") return "Withdrawn";
   return STAGES.find((s) => s.key === stage)?.label ?? stage;
 }
 
@@ -166,6 +168,12 @@ export type Asset = {
   promoExpiring?: boolean;
   /** stages the review skipped (shown struck-through on the stage bar) */
   skipped?: Stage[];
+  /* Set when the asset comes from the database. */
+  dbId?: string;
+  reviewId?: string;
+  versionId?: string;
+  dueISO?: string | null;
+  updatedAt?: string;
 };
 
 export const ASSETS: Asset[] = [
@@ -202,6 +210,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /** The asset's last-updated date as ISO yyyy-mm-dd (parses "Today", "Yesterday", "12 Nov"). */
 export function updatedISO(a: Asset): string {
+  if (a.updatedAt) return a.updatedAt;
   if (a.updated === "Today") return MOCK_TODAY;
   if (a.updated === "Yesterday") return "2026-12-04";
   const [day, mon] = a.updated.split(" ");

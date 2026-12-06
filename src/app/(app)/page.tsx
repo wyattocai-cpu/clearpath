@@ -1,5 +1,7 @@
+import { listAssets } from "@/lib/data/queries";
 import { QueueView } from "./queue-view";
 
-export default function QueuePage() {
-  return <QueueView />;
+export default async function QueuePage() {
+  const assets = await listAssets();
+  return <QueueView assets={assets} />;
 }

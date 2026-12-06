@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
 import { Avatar, Badge, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
-import { useCurrentUser } from "@/components/user-context";
+import { useCurrentUser, useDirectory } from "@/components/user-context";
 import {
-  ASSETS,
   BOARD_STAGES,
   CHANNELS,
   PRODUCTS,
@@ -15,7 +14,6 @@ import {
   type Risk,
   type Stage,
   formatAge,
-  getUser,
   isStuck,
   stageLabel,
 } from "@/lib/mock-data";
@@ -24,7 +22,7 @@ import { useStored } from "@/lib/use-stored";
 type TileKey = "mine" | "revision" | "escalated" | "stuck" | "promos";
 
 const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => string; test: (a: Asset, me: string) => boolean }[] = [
-  { key: "mine", label: "Needs my review", test: (a, me) => a.assigneeId === me && ["triage", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 12).length} due this week` },
+  { key: "mine", label: "Needs my review", test: (a, me) => a.assigneeId === me && ["triage", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 7).length} due this week` },
   { key: "revision", label: "In revision", test: (a) => a.stage === "revisions", sub: () => "Waiting on submitters" },
   { key: "escalated", label: "Escalated", tone: "escalated", test: (a) => a.stage === "escalation", sub: () => "With Legal" },
   { key: "stuck", label: "Stuck > 3 days", tone: "warn", test: isStuck, sub: (l) => (l.length ? `Oldest ${Math.max(...l.map((a) => Math.round(a.ageHours / 24)))} days` : "None") },
@@ -42,15 +40,18 @@ const COLS: { key: Col; label: string }[] = [
   { key: "due", label: "Due" },
 ];
 
+const cmp = (x: number, y: number) => (x === y ? 0 : x < y ? -1 : 1);
+
+/** Days from today until the due date (Infinity when there's none). */
 function dueDay(a: Asset): number {
+  if (a.dueISO) return Math.round((new Date(`${a.dueISO}T12:00:00Z`).getTime() - Date.now()) / 86_400_000);
   const m = a.due.match(/(\d+) Dec/);
-  return m ? Number(m[1]) : 99;
+  return m ? Number(m[1]) - 5 : Infinity;
 }
 
-/** Every asset still moving through review (Locked / Published / Expired live in the Library). */
-const ACTIVE = ASSETS.filter((a) => BOARD_STAGES.includes(a.stage) || a.promoExpiring);
-
-export function QueueView() {
+export function QueueView({ assets }: { assets: Asset[] }) {
+  /** Assets still moving through review, plus published ones whose promo is ending (Locked / Published / Expired live in the Library). */
+  const ACTIVE = useMemo(() => assets.filter((a) => BOARD_STAGES.includes(a.stage) || a.promoExpiring), [assets]);
   const currentUser = useCurrentUser();
   const router = useRouter();
   const [view, setView] = useStored<"table" | "board">("cp.queue.view", "table");
@@ -74,10 +75,10 @@ export function QueueView() {
       return true;
     });
     list = [...list].sort((a, b) =>
-      sort === "due" ? dueDay(a) - dueDay(b) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
+      sort === "due" ? cmp(dueDay(a), dueDay(b)) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
     );
     return list;
-  }, [tile, onlyMine, product, channel, stage, risk, sort, view, currentUser.id]);
+  }, [ACTIVE, tile, onlyMine, product, channel, stage, risk, sort, view, currentUser.id]);
 
   const clearAll = () => {
     setTile(null);
@@ -307,6 +308,7 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
 }
 
 function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => void }) {
+  const dir = useDirectory();
   const cols = BOARD_STAGES.map((s) => ({ stage: s, items: list.filter((a) => a.stage === s) }));
   const max = Math.max(1, ...cols.map((c) => c.items.length));
   return (
@@ -340,8 +342,8 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                     <RiskPill risk={a.risk} />
                     <Badge>v{a.version}</Badge>
                     <span className="age">{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</span>
-                    <span title={getUser(a.assigneeId)?.name ?? "Unassigned"}>
-                      <Avatar name={getUser(a.assigneeId)?.name} />
+                    <span title={dir.get(a.assigneeId)?.name ?? "Unassigned"}>
+                      <Avatar name={dir.get(a.assigneeId)?.name} />
                     </span>
                   </div>
                 </article>

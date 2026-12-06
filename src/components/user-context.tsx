@@ -15,9 +15,13 @@ export type CurrentUser = {
 
 type UserData = { id: string; name: string; email: string; roles: RoleKey[]; perms: Record<string, PermState> };
 
-const Ctx = createContext<CurrentUser | null>(null);
+export type Person = { id: string; name: string; email: string; roles: RoleKey[]; active: boolean; lastActive: string | null };
+type Directory = { list: Person[]; get: (id: string | null | undefined) => Person | undefined };
 
-export function UserProvider({ user, children }: { user: UserData; children: ReactNode }) {
+const Ctx = createContext<CurrentUser | null>(null);
+const DirCtx = createContext<Directory>({ list: [], get: () => undefined });
+
+export function UserProvider({ user, users = [], children }: { user: UserData; users?: Person[]; children: ReactNode }) {
   const value = useMemo<CurrentUser>(
     () => ({
       ...user,
@@ -26,7 +30,20 @@ export function UserProvider({ user, children }: { user: UserData; children: Rea
     }),
     [user],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const dir = useMemo<Directory>(() => {
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return { list: users, get: (id) => (id ? byId.get(id) : undefined) };
+  }, [users]);
+  return (
+    <Ctx.Provider value={value}>
+      <DirCtx.Provider value={dir}>{children}</DirCtx.Provider>
+    </Ctx.Provider>
+  );
+}
+
+/** Everyone in the org, for names and avatars. */
+export function useDirectory(): Directory {
+  return useContext(DirCtx);
 }
 
 export function useCurrentUser(): CurrentUser {

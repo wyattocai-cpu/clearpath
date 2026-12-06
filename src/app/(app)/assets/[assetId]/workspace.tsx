@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Download, Info, Lock, Minus, Plus, Upload } from "lucide-react";
 import { Avatar, Badge, Person, Pill, RiskPill, StagePill } from "@/components/kit";
-import { useCurrentUser } from "@/components/user-context";
+import { useCurrentUser, useDirectory } from "@/components/user-context";
 import {
   type Asset,
   type CheckResult,
@@ -13,10 +13,8 @@ import {
   COMMENTS,
   DISCLOSURES_BY_PRODUCT,
   STAGES,
-  USERS,
   auditFor,
   checklistFor,
-  getUser,
   initialResults,
   roleName,
   versionsFor,
@@ -28,6 +26,7 @@ const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
 
 export function Workspace({ asset }: { asset: Asset }) {
   const currentUser = useCurrentUser();
+  const dir = useDirectory();
   const [stage, setStage] = useState<Stage>(asset.stage);
   const [assigneeId, setAssigneeId] = useState(asset.assigneeId);
   const [results, setResults] = useState<Record<string, CheckResult>>(() => initialResults(asset));
@@ -101,7 +100,7 @@ export function Workspace({ asset }: { asset: Asset }) {
           {currentUser.can("review.triage") !== "off" && !readOnly ? (
             <select className="select" value={assigneeId ?? ""} onChange={(e) => setAssigneeId(e.target.value || null)} aria-label="Reassign">
               <option value="">Unassigned</option>
-              {USERS.filter((u) => u.roles.some((r) => ["REV", "LEG", "PRN"].includes(r))).map((u) => (
+              {dir.list.filter((u) => u.active && u.roles.some((r) => ["REV", "LEG", "PRN"].includes(r))).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
                 </option>
@@ -156,7 +155,7 @@ export function Workspace({ asset }: { asset: Asset }) {
         <div className="banner info">
           <Lock size={14} />
           <span>
-            Locked by <strong>{getUser("u-ab")?.name}</strong> on 4 Dec 2026. This version is read-only; changes create a new version.
+            Locked by <strong>{dir.get(asset.assigneeId)?.name ?? "the principal"}</strong>. This version is read-only; changes create a new version.
           </span>
         </div>
       )}
@@ -404,7 +403,7 @@ export function Workspace({ asset }: { asset: Asset }) {
                 </div>
                 <ul className="events">
                   {auditFor(asset).map((e, i) => {
-                    const u = getUser(e.actorId);
+                    const u = dir.get(e.actorId);
                     return (
                       <li key={i}>
                         <time>{e.at}</time>
@@ -487,6 +486,7 @@ function CommentsTab({
   setActivePin: (p: number | null) => void;
 }) {
   const currentUser = useCurrentUser();
+  const dir = useDirectory();
   const [filter, setFilter] = useState<"open" | "resolved" | "all">("open");
   const [draft, setDraft] = useState("");
   const list = comments.filter((c) => (filter === "all" ? true : filter === "open" ? !c.resolved : c.resolved));
@@ -503,7 +503,7 @@ function CommentsTab({
       </div>
       <ul>
         {list.map((c) => {
-          const u = getUser(c.authorId);
+          const u = dir.get(c.authorId);
           return (
             <li key={c.id}>
               <div className={`comment ${c.resolved ? "resolved" : ""} ${activePin && c.pin === activePin ? "active" : ""}`}>
@@ -531,7 +531,7 @@ function CommentsTab({
                 </div>
               </div>
               {c.replies?.map((r, i) => {
-                const ru = getUser(r.authorId);
+                const ru = dir.get(r.authorId);
                 return (
                   <div key={i} className="comment reply">
                     <Avatar name={ru?.name} />

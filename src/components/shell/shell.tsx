@@ -18,7 +18,9 @@ import { Avatar } from "@/components/kit";
 import { useCurrentUser } from "@/components/user-context";
 import { signOut } from "@/lib/auth/actions";
 import { APP_NAME } from "@/lib/current-user";
-import { NOTIFICATIONS, getAsset, roleName } from "@/lib/mock-data";
+import { markNotificationsRead } from "@/lib/actions/notifications";
+import type { NotificationItem } from "@/lib/data/queries";
+import { roleName } from "@/lib/mock-data";
 import { useStored } from "@/lib/use-stored";
 
 type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
@@ -31,7 +33,17 @@ const NAV: NavItem[] = [
   { href: "/admin/permissions", label: "Permissions", icon: <ShieldCheck size={16} />, match: (p) => p.startsWith("/admin") },
 ];
 
-export function Shell({ children, queueCount }: { children: ReactNode; queueCount?: number }) {
+export function Shell({
+  children,
+  queueCount,
+  notifications = [],
+  assetNames = {},
+}: {
+  children: ReactNode;
+  queueCount?: number;
+  notifications?: NotificationItem[];
+  assetNames?: Record<string, string>;
+}) {
   const me = useCurrentUser();
   const pathname = usePathname();
   const isWorkspace = pathname.startsWith("/assets/");
@@ -89,9 +101,9 @@ export function Shell({ children, queueCount }: { children: ReactNode; queueCoun
       </aside>
 
       <header className="shell-topbar">
-        <TopbarTitle pathname={pathname} />
+        <TopbarTitle pathname={pathname} assetNames={assetNames} />
         <GlobalSearch />
-        <Notifications />
+        <Notifications items={notifications} />
       </header>
 
       <main className="shell-main">{children}</main>
@@ -99,15 +111,14 @@ export function Shell({ children, queueCount }: { children: ReactNode; queueCoun
   );
 }
 
-function TopbarTitle({ pathname }: { pathname: string }) {
+function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: Record<string, string> }) {
   if (pathname.startsWith("/assets/")) {
     const id = pathname.split("/")[2];
-    const asset = getAsset(id);
     return (
       <nav className="topbar-title" aria-label="Breadcrumb">
         <Link href="/" className="link">Queue</Link>
         <span className="muted">/</span>
-        <span>{asset?.name ?? id}</span>
+        <span>{assetNames[id] ?? id}</span>
       </nav>
     );
   }
@@ -133,8 +144,9 @@ function GlobalSearch() {
       role="search"
       onSubmit={(e) => {
         e.preventDefault();
-        const exact = getAsset(q.trim().toUpperCase());
-        router.push(exact ? `/assets/${exact.id}` : `/library?q=${encodeURIComponent(q.trim())}`);
+        const term = q.trim();
+        // An asset code jumps straight to its workspace; anything else searches the Library.
+        router.push(/^AST-\d+$/i.test(term) ? `/assets/${term.toUpperCase()}` : `/library?q=${encodeURIComponent(term)}`);
       }}
     >
       <Search size={14} />
@@ -143,7 +155,8 @@ function GlobalSearch() {
   );
 }
 
-function Notifications() {
+function Notifications({ items }: { items: NotificationItem[] }) {
+  const unread = items.filter((n) => !n.read).length;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -162,13 +175,37 @@ function Notifications() {
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button type="button" className="icon-btn dot" aria-label="Notifications (4 unread)" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className={`icon-btn ${unread ? "dot" : ""}`}
+        aria-label={`Notifications (${unread} unread)`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
         <Bell size={15} />
       </button>
       {open && (
         <div className="menu" style={{ right: 0, top: "calc(100% + 6px)", width: 320 }} role="menu">
-          {NOTIFICATIONS.map((n) => (
-            <Link key={n.id} href={n.href} onClick={() => setOpen(false)} className="notif-item" role="menuitem">
+          <div className="row" style={{ padding: "4px 8px 6px" }}>
+            <span className="strong">Notifications</span>
+            {unread > 0 && (
+              <button type="button" className="link small" style={{ marginLeft: "auto" }} onClick={() => markNotificationsRead()}>
+                Mark all read
+              </button>
+            )}
+          </div>
+          {items.length === 0 && <p className="muted small" style={{ padding: 8 }}>You’re all caught up.</p>}
+          {items.map((n) => (
+            <Link
+              key={n.id}
+              href={n.href ?? "/"}
+              onClick={() => {
+                setOpen(false);
+                if (!n.read) markNotificationsRead(n.id);
+              }}
+              className={`notif-item ${n.read ? "read" : ""}`}
+              role="menuitem"
+            >
               <span className="label">{n.kind}</span>
               <span>{n.text}</span>
             </Link>

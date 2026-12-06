@@ -5,17 +5,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Download, LayoutGrid, List, Search, X } from "lucide-react";
 import { Badge, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
-import { useCurrentUser } from "@/components/user-context";
+import { useCurrentUser, useDirectory } from "@/components/user-context";
 import {
   AFFILIATES,
-  ASSETS,
   CHANNELS,
   PRODUCTS,
   type Asset,
   type LibraryStatus,
   auditFor,
-  getAsset,
-  getUser,
   libraryStatus,
   updatedISO,
   versionsFor,
@@ -32,7 +29,7 @@ const fmtDate = (iso: string) =>
 
 const affiliateOf = (a: Asset) => a.affiliate ?? "Clearpath only";
 
-export function LibraryView() {
+export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -49,7 +46,7 @@ export function LibraryView() {
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const openId = params.get("asset");
-  const openAsset = openId ? getAsset(openId) : undefined;
+  const openAsset = openId ? ASSETS.find((a) => a.id === openId) : undefined;
 
   /** Filters live in the URL so a filtered view (or open drawer) can be shared. */
   const update = (mut: (p: URLSearchParams) => void) => {
@@ -82,7 +79,7 @@ export function LibraryView() {
     const list = ASSETS.filter((a) => match(a));
     return [...list].sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : updatedISO(b).localeCompare(updatedISO(a))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, q, sort]);
+  }, [ASSETS, params, q, sort]);
 
   const activeCount = selected.product.length + selected.channel.length + selected.status.length + selected.affiliate.length + (from ? 1 : 0) + (to ? 1 : 0);
 
@@ -247,6 +244,7 @@ export function LibraryView() {
 
 function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
   const currentUser = useCurrentUser();
+  const dir = useDirectory();
   const [tab, setTab] = useState<"details" | "versions" | "audit">("details");
   const [exported, setExported] = useState(false);
   useEffect(() => {
@@ -344,7 +342,7 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
                 <li key={i}>
                   <time>{e.at}</time>
                   <div>
-                    <span className="actor">{getUser(e.actorId)?.name}</span>
+                    <span className="actor">{dir.get(e.actorId)?.name}</span>
                     <div className="row" style={{ marginTop: 2 }}>
                       <code>{e.action}</code>
                       {e.code && <code className="muted">{e.code}</code>}

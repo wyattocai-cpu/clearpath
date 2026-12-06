@@ -1,10 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useDirectory } from "@/components/user-context";
 import {
   type Asset,
   type PillTone,
   type Risk,
   type Stage,
-  getUser,
   initials,
   riskTone,
   stageLabel,
@@ -37,7 +39,7 @@ export function Avatar({ name, lg }: { name?: string; lg?: boolean }) {
 }
 
 export function Person({ userId, fallback = "Unassigned" }: { userId: string | null | undefined; fallback?: string }) {
-  const u = getUser(userId);
+  const u = useDirectory().get(userId);
   return (
     <span className="person">
       <Avatar name={u?.name} />
