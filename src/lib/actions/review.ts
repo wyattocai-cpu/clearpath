@@ -231,3 +231,13 @@ export async function restoreVersion(versionId: string): Promise<ActionResult> {
   }
   return done();
 }
+
+/* ---------------- Nudge ---------------- */
+
+/** The submitter asks reviewers to look at a waiting asset (once a day; rules live in nudge_review()). */
+export async function nudgeReview(reviewId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("nudge_review", { p_review_id: reviewId });
+  if (error) return fail(error.message);
+  return done();
+}

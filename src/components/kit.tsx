@@ -159,3 +159,14 @@ export function Thumb({ asset, className = "", style }: { asset: Asset; classNam
     </span>
   );
 }
+
+/** "!" marker for an asset its submitter has nudged. */
+export function NudgeMark({ at }: { at?: string | null }) {
+  if (!at) return null;
+  const when = new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <span className="nudge-mark" title={`Nudged by the submitter on ${when}`} aria-label={`Nudged on ${when}`}>
+      !
+    </span>
+  );
+}

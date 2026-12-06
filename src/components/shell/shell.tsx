@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
   FolderOpen,
+  Inbox,
   LibraryBig,
   ListChecks,
   LogOut,
@@ -22,12 +23,19 @@ import { signOut } from "@/lib/auth/actions";
 import { APP_NAME } from "@/lib/current-user";
 import { markNotificationsRead } from "@/lib/actions/notifications";
 import type { NotificationItem } from "@/lib/data/queries";
-import { roleName } from "@/lib/mock-data";
+import { isSubmitterOnly, roleName } from "@/lib/mock-data";
 import { useStored } from "@/lib/use-stored";
+import { LogoMark } from "@/components/logo-mark";
 
 type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
 
-/** Sidebar items. Workspace reopens the last asset you had open; Permissions is for admins only. */
+/** Submitters and affiliates: their submissions and the submission form. */
+const SUBMITTER_NAV: NavItem[] = [
+  { href: "/submissions", label: "Submissions", icon: <Inbox size={16} />, match: (p) => p.startsWith("/submissions") || p.startsWith("/assets") },
+  { href: "/submit", label: "New", icon: <Plus size={16} />, match: (p) => p === "/submit" },
+];
+
+/** Reviewers and approvers. Workspace reopens the last asset you had open; Permissions is for admins only. */
 function navFor(isAdmin: boolean, lastAsset: string | undefined): NavItem[] {
   return [
     { href: "/", label: "Queue", icon: <ListChecks size={16} />, match: (p) => p === "/" },
@@ -37,7 +45,6 @@ function navFor(isAdmin: boolean, lastAsset: string | undefined): NavItem[] {
       icon: <FolderOpen size={16} />,
       match: (p) => p.startsWith("/assets") || p.startsWith("/workspace"),
     },
-    { href: "/submit", label: "New submission", icon: <Plus size={16} />, match: (p) => p === "/submit" },
     { href: "/library", label: "Library", icon: <LibraryBig size={16} />, match: (p) => p.startsWith("/library") },
     ...(isAdmin
       ? [{ href: "/admin/permissions", label: "Permissions", icon: <ShieldCheck size={16} />, match: (p: string) => p.startsWith("/admin") }]
@@ -60,7 +67,8 @@ export function Shell({
   const pathname = usePathname();
   const [recent] = useRecentAssets();
   const assetNames = Object.fromEntries(assets.map((a) => [a.id, a.name]));
-  const NAV = navFor(me.can("admin.permissions") === "on", recent.find((id) => id in assetNames));
+  const submitter = isSubmitterOnly(me.roles);
+  const NAV = submitter ? SUBMITTER_NAV : navFor(me.can("admin.permissions") === "on", recent.find((id) => id in assetNames));
   const isWorkspace = pathname.startsWith("/assets/");
   const [pref, setPref] = useStored<"collapsed" | "expanded">(
     isWorkspace ? "cp.sidebar.workspace" : "cp.sidebar.default",
@@ -72,7 +80,9 @@ export function Shell({
     <div className="shell" data-collapsed={collapsed}>
       <aside className="shell-sidebar" aria-label="Primary">
         <Link href="/" className="sidebar-logo" aria-label={`${APP_NAME} home`}>
-          <span className="logo-mark">CP</span>
+          <span className="logo-mark">
+            <LogoMark size={18} />
+          </span>
           <span className="logo-word hide-collapsed">{APP_NAME}</span>
         </Link>
         <nav className="sidebar-nav">
@@ -86,7 +96,7 @@ export function Shell({
             >
               {item.icon}
               <span className="hide-collapsed">{item.label}</span>
-              {item.href === "/" && queueCount ? <span className="count small hide-collapsed">{queueCount}</span> : null}
+              {(item.href === "/" || item.href === "/submissions") && queueCount ? <span className="count small hide-collapsed">{queueCount}</span> : null}
             </Link>
           ))}
         </nav>
@@ -118,8 +128,8 @@ export function Shell({
       </aside>
 
       <header className="shell-topbar">
-        <TopbarTitle pathname={pathname} assetNames={assetNames} />
-        <GlobalSearch />
+        <TopbarTitle pathname={pathname} assetNames={assetNames} submitter={submitter} />
+        <GlobalSearch target={submitter ? "/submissions" : "/library"} />
         <Notifications items={notifications} />
       </header>
 
@@ -129,7 +139,17 @@ export function Shell({
   );
 }
 
-function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: Record<string, string> }) {
+function TopbarTitle({ pathname, assetNames, submitter }: { pathname: string; assetNames: Record<string, string>; submitter: boolean }) {
+  if (pathname.startsWith("/assets/") && submitter) {
+    const id = pathname.split("/")[2];
+    return (
+      <nav className="topbar-title" aria-label="Breadcrumb">
+        <Link href="/submissions" className="link">Submissions</Link>
+        <span className="muted">/</span>
+        <span>{assetNames[id] ?? id}</span>
+      </nav>
+    );
+  }
   if (pathname.startsWith("/assets/")) {
     const id = pathname.split("/")[2];
     return (
@@ -152,11 +172,11 @@ function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: R
       </nav>
     );
   }
-  const title = pathname === "/workspace" ? "Workspace" : pathname === "/profile" ? "Profile" : pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
+  const title = pathname === "/submissions" ? "Submissions" : pathname === "/workspace" ? "Workspace" : pathname === "/profile" ? "Profile" : pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
   return <div className="topbar-title">{title}</div>;
 }
 
-function GlobalSearch() {
+function GlobalSearch({ target }: { target: string }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   return (
@@ -167,8 +187,8 @@ function GlobalSearch() {
       placeholder="Search assets, or approver:, submitter:, stage:…"
       label="Search assets"
       onSubmit={(term) => {
-        // An asset code jumps straight to its workspace; anything else searches the Library.
-        router.push(/^AST-\d+$/i.test(term) ? `/assets/${term.toUpperCase()}` : `/library?q=${encodeURIComponent(term)}`);
+        // An asset code jumps straight to its workspace; anything else searches the Library (or your Submissions).
+        router.push(/^AST-\d+$/i.test(term) ? `/assets/${term.toUpperCase()}` : `${target}?q=${encodeURIComponent(term)}`);
         setQ("");
       }}
     />

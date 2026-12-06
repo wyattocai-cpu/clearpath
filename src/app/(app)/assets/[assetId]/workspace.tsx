@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Upload } from "lucide-react";
-import { Avatar, Badge, Person, Pill, StagePill } from "@/components/kit";
+import { AlertTriangle, BellRing, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Upload } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Avatar, Badge, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
-import { type ActionResult, type Move, addComment, brandApprove, moveReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
+import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
-import { type CheckResult, type Risk, type Stage, STAGES, riskTone, roleName } from "@/lib/mock-data";
+import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/mock-data";
+import { waitingOnReviewers, whereIs } from "@/lib/where";
 
 type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 
@@ -20,14 +22,20 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const me = useCurrentUser();
   const dir = useDirectory();
   const [pending, startTransition] = useTransition();
-  const [tab, setTab] = useState<Tab>("checklist");
+  const isOwnerView = asset.ownerId === me.id && isSubmitterOnly(me.roles);
+  /** Submitters land on what the reviewer said; reviewers on the checklist. */
+  const [tab, setTab] = useState<Tab>(() => (isOwnerView && comments.some((c) => !c.resolved) ? "comments" : "checklist"));
+  const justSubmitted = useSearchParams().get("submitted") === "1";
   const [version, setVersion] = useState(asset.version);
   /** Version shown beside the selected one; null = single view. */
   const [compareWith, setCompareWith] = useState<number | null>(null);
   const compare = compareWith !== null && compareWith !== version;
   const [zoom, setZoom] = useState(100);
   const [activePin, setActivePin] = useState<number | null>(null);
-  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(
+    justSubmitted ? { text: `Submitted v${asset.version} for review. You’ll be notified when reviewers respond.` } : null,
+  );
+  const [now] = useState(() => Date.now());
   const [escalating, setEscalating] = useState(false);
   const [, rememberAsset] = useRecentAssets();
   // Remember this asset so the Workspace nav item reopens it.
@@ -135,7 +143,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
       actions.push(<button key="x" type="button" className="btn danger" onClick={() => move("pull", "Asset pulled from market.")}>Pull asset</button>);
     if (!closed && isOwner && me.can("asset.withdraw") !== "off")
       actions.push(<button key="w" type="button" className="btn ghost" onClick={() => move("withdraw", "Submission withdrawn.")}>Withdraw</button>);
-    if (stage === "revisions" && allowed("asset.submit"))
+    if (stage === "revisions" && allowed("asset.submit") && !isOwnerView)
       actions.push(
         <Link key="u" href={`/submit?asset=${asset.id}`} className="btn primary">
           <Upload size={14} /> Upload new version
@@ -200,6 +208,18 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         <div className="ws-actions">{actions}</div>
       </header>
 
+      {isOwnerView && (
+        <OwnerStatus
+          detail={detail}
+          openComments={openComments}
+          failed={failed}
+          nudgedRecently={!!asset.nudgedAt && new Date(asset.nudgedAt).getTime() > now - 24 * 3_600_000}
+          pending={pending}
+          onNudge={() => run(() => nudgeReview(review.id), "Nudged. The reviewer holding it has been notified.")}
+          onShow={(t) => setTab(t)}
+        />
+      )}
+
       {/* Status banners */}
       {(stage === "locked" || stage === "published") && (
         <div className="banner info">
@@ -219,7 +239,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </span>
         </div>
       )}
-      {stage === "revisions" && (
+      {stage === "revisions" && !isOwnerView && (
         <div className="banner warn">
           <AlertTriangle size={14} />
           <span>
@@ -354,7 +374,9 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                 ["disclosures", "Disclosures", ""],
                 ["audit", "Audit trail", ""],
               ] as [Tab, string, string][]
-            ).map(([k, label, n]) => (
+            )
+              .filter(([k]) => !(isOwnerView && k === "audit"))
+              .map(([k, label, n]) => (
               <button key={k} type="button" role="tab" className="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
                 {label} {n && <span className="n">{n}</span>}
               </button>
@@ -378,7 +400,11 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                   </div>
                   {!canCheck && !closed && (
                     <p className="hint">
-                      {review.submittedBy === me.id
+                      {isOwnerView
+                        ? failed
+                          ? "Your reviewer marked the items below as failing. Their notes say what to change."
+                          : "Your reviewer works through this checklist. You’ll see each result here as they go."
+                        : review.submittedBy === me.id
                         ? "You submitted this asset, so you can’t review it."
                         : !reviewing
                           ? "Checklist items are completed during checklist review."
@@ -777,6 +803,41 @@ function Creative({
 }) {
   const { asset } = detail;
   const disclosures = detail.disclosuresByVersion[version] ?? detail.disclosures;
+  const v = detail.versions.find((x) => x.version === version);
+  const pinButtons = pins.map((c) => (
+    <button
+      key={c.id}
+      type="button"
+      className={`pin ${activePin === c.pin ? "active" : ""}`}
+      style={{ left: `${(c.anchor?.x ?? 0.5) * 100}%`, top: `${(c.anchor?.y ?? 0.5) * 100}%` }}
+      onClick={() => onPin?.(c.pin!)}
+      aria-label={`Comment pin ${c.pin}${c.code ? `: ${c.code}` : ""}`}
+    >
+      {c.pin}
+    </button>
+  ));
+
+  // The uploaded file itself, when it's in storage.
+  if (v?.fileUrl) {
+    return (
+      <div className="creative-wrap">
+        {label && <div className="label" style={{ marginBottom: 6 }}>{label}</div>}
+        <div className="creative creative-file">
+          {v.mimeType.startsWith("image/") ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={v.fileUrl} alt={`${asset.name}, v${version}`} />
+          ) : (
+            <iframe src={v.fileUrl} title={`${asset.name}, v${version}`} sandbox={v.mimeType === "text/html" ? "" : undefined} />
+          )}
+          {pinButtons}
+        </div>
+        <a className="small link" href={v.fileUrl} target="_blank" rel="noreferrer">
+          Open {v.fileName}
+        </a>
+      </div>
+    );
+  }
+
   return (
     <div className="creative-wrap">
       {label && <div className="label" style={{ marginBottom: 6 }}>{label}</div>}
@@ -812,18 +873,7 @@ function Creative({
           ))}
           <p>Clearpath Financial · 100 Market St, San Francisco, CA 94105 · Unsubscribe</p>
         </div>
-        {pins.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            className={`pin ${activePin === c.pin ? "active" : ""}`}
-            style={{ left: `${(c.anchor?.x ?? 0.5) * 100}%`, top: `${(c.anchor?.y ?? 0.5) * 100}%` }}
-            onClick={() => onPin?.(c.pin!)}
-            aria-label={`Comment pin ${c.pin}${c.code ? `: ${c.code}` : ""}`}
-          >
-            {c.pin}
-          </button>
-        ))}
+        {pinButtons}
       </div>
     </div>
   );
@@ -833,4 +883,76 @@ function statsFor(product: string): [string, string][] {
   if (product === "Credit card") return [["0%", "Intro APR"], ["$0", "Annual fee"], ["1.5%", "Cash back"]];
   if (product === "Personal loan") return [["8.99%", "APR from"], ["$50k", "Borrow up to"], ["2 min", "To check rate"]];
   return [["2 min", "To prequalify"], ["No", "Credit impact"], ["CA", "Licensed"]];
+}
+
+/** For the submitter: where the asset is, whose move it is, and the one thing to do next. */
+function OwnerStatus({
+  detail,
+  openComments,
+  failed,
+  nudgedRecently,
+  pending,
+  onNudge,
+  onShow,
+}: {
+  detail: AssetDetail;
+  openComments: number;
+  failed: number;
+  nudgedRecently: boolean;
+  pending: boolean;
+  onNudge: () => void;
+  onShow: (t: Tab) => void;
+}) {
+  const dir = useDirectory();
+  const { asset } = detail;
+  const where = whereIs(asset, (id) => dir.get(id)?.name);
+  const waiting = waitingOnReviewers(asset);
+  return (
+    <section className={`card owner-status ${where.yourTurn ? "your-turn" : ""}`} aria-label="Submission status">
+      <div className="owner-status-main">
+        <span className="label">{where.yourTurn ? "Your turn" : "Where it is"}</span>
+        <div className="owner-status-text">
+          {where.text} <NudgeMark at={asset.nudgedAt} />
+        </div>
+        <div className="small muted">
+          {where.yourTurn ? (
+            <>
+              {failed > 0 && (
+                <button type="button" className="link" onClick={() => onShow("checklist")}>
+                  {failed} failing check{failed === 1 ? "" : "s"}
+                </button>
+              )}
+              {failed > 0 && openComments > 0 && " and "}
+              {openComments > 0 && (
+                <button type="button" className="link" onClick={() => onShow("comments")}>
+                  {openComments} open comment{openComments === 1 ? "" : "s"}
+                </button>
+              )}
+              {failed + openComments > 0 ? " to address in your next version." : "Upload a new version to continue."}
+            </>
+          ) : waiting ? (
+            <>
+              In this stage for {formatAge(asset.ageHours)}
+              {isStuck(asset) ? ", longer than usual." : "."}
+              {nudgedRecently && " You nudged it in the last day."}
+            </>
+          ) : (
+            <>Version {asset.version}.</>
+          )}
+        </div>
+      </div>
+      <div className="owner-status-actions">
+        {waiting && (
+          <button type="button" className="btn" disabled={nudgedRecently || pending} onClick={onNudge} title={nudgedRecently ? "You can nudge once a day" : "Remind the reviewer"}>
+            <BellRing size={14} /> {nudgedRecently ? "Nudged" : "Nudge reviewer"}
+          </button>
+        )}
+        {(where.yourTurn || waiting) && (
+          <Link href={`/submit?asset=${asset.id}`} className={`btn ${where.yourTurn ? "primary" : ""}`}>
+            <Upload size={14} /> Upload new version
+          </Link>
+        )}
+      </div>
+    </section>
+  );
 }

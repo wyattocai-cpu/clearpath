@@ -423,14 +423,14 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "asset_id": string,"assignee_id": string | null,"brand_approved_at": string | null,"brand_approved_by": string | null,"created_at": string,"due_date": string | null,"escalation_reason": string | null,"final_signoff_at": string | null,"final_signoff_by": string | null,"id": string,"published_at": string | null,"published_by": string | null,"pulled_at": string | null,"pulled_by": string | null,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"version_id": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
+                    "asset_id": string,"assignee_id": string | null,"brand_approved_at": string | null,"brand_approved_by": string | null,"created_at": string,"due_date": string | null,"escalation_reason": string | null,"final_signoff_at": string | null,"final_signoff_by": string | null,"id": string,"nudged_at": string | null,"nudged_by": string | null,"published_at": string | null,"published_by": string | null,"pulled_at": string | null,"pulled_by": string | null,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"version_id": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id": string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
+                    "asset_id": string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"nudged_at"?: string | null,"nudged_by"?: string | null,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id": string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   Update: {
-                    "asset_id"?: string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id"?: string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
+                    "asset_id"?: string,"assignee_id"?: string | null,"brand_approved_at"?: string | null,"brand_approved_by"?: string | null,"created_at"?: string,"due_date"?: string | null,"escalation_reason"?: string | null,"final_signoff_at"?: string | null,"final_signoff_by"?: string | null,"id"?: string,"nudged_at"?: string | null,"nudged_by"?: string | null,"published_at"?: string | null,"published_by"?: string | null,"pulled_at"?: string | null,"pulled_by"?: string | null,"risk_tier"?: Database["public"]['Enums']["risk_tier"],"stage"?: Database["public"]['Enums']["workflow_stage"],"stage_entered_at"?: string,"version_id"?: string,"visited_stages"?: (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   Relationships: [
                     {
@@ -460,6 +460,12 @@ isOneToOne: false
     },{
       foreignKeyName: "reviews_final_signoff_by_fkey"
       columns: ["final_signoff_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_nudged_by_fkey"
+      columns: ["nudged_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -618,7 +624,7 @@ isOneToOne: false
           Views: {
             "asset_queue": {
                   Row: {
-                    "affiliate_id": string | null,"assignee_id": string | null,"brand_approved_by": string | null,"change_type": Database["public"]['Enums']["change_type"],"channel": Database["public"]['Enums']["channel"],"code": string,"due_date": string | null,"final_signoff_by": string | null,"id": string,"is_stuck": boolean | null,"owner_id": string,"product_category": Database["public"]['Enums']["product_category"],"product_id": string,"product_name": string,"promo_end": string | null,"promo_expiring": boolean | null,"promo_start": string | null,"review_id": string,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"title": string,"updated_at": string,"version": number,"version_created_at": string,"version_id": string,"version_submitted_by": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
+                    "affiliate_id": string | null,"assignee_id": string | null,"brand_approved_by": string | null,"change_type": Database["public"]['Enums']["change_type"],"channel": Database["public"]['Enums']["channel"],"code": string,"due_date": string | null,"final_signoff_by": string | null,"id": string,"is_stuck": boolean | null,"nudged_at": string | null,"nudged_by": string | null,"owner_id": string,"product_category": Database["public"]['Enums']["product_category"],"product_id": string,"product_name": string,"promo_end": string | null,"promo_expiring": boolean | null,"promo_start": string | null,"review_id": string,"risk_tier": Database["public"]['Enums']["risk_tier"],"stage": Database["public"]['Enums']["workflow_stage"],"stage_entered_at": string,"title": string,"updated_at": string,"version": number,"version_created_at": string,"version_id": string,"version_submitted_by": string,"visited_stages": (Database["public"]['Enums']["workflow_stage"])[]
                   }
                   ComputedFields: never
                   Relationships: [
@@ -658,6 +664,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_nudged_by_fkey"
+      columns: ["nudged_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
     }
                   ]
                 }
@@ -678,12 +690,15 @@ isOneToOne: false
 "my_scope":
 { Args: { "perm": string }; Returns: Database["public"]['Enums']["perm_scope"]
                            },
+"nudge_review":
+{ Args: { "p_review_id": string }; Returns: string
+                           },
 "write_audit":
 { Args: { "p_action": string,"p_after"?: Json,"p_asset_id": string,"p_before"?: Json,"p_target"?: string,"p_version_id": string }; Returns: undefined
                            }
           }
           Enums: {
-            "app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested","perm_scope": "none"|"own"|"allowed","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
+            "app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -803,7 +818,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested"],"perm_scope": ["none", "own", "allowed"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
+            "app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
           }
         }
 } as const

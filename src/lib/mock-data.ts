@@ -178,6 +178,8 @@ export type Asset = {
   submittedBy?: string | null;
   approvedBy?: string | null;
   brandApprovedBy?: string | null;
+  /** Set while the submitter's nudge is unanswered. */
+  nudgedAt?: string | null;
 };
 
 export const ASSETS: Asset[] = [
@@ -504,4 +506,9 @@ export const FIXED_RULES = [
 
 export function can(perm: string, role: RoleKey): PermState {
   return MATRIX[perm]?.[role] ?? "off";
+}
+
+/** People who only submit (submitters, affiliate partners) get the Submissions experience instead of the Queue. */
+export function isSubmitterOnly(roles: RoleKey[]): boolean {
+  return roles.length > 0 && roles.every((r) => r === "SUB" || r === "AFF");
 }

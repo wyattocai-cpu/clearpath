@@ -40,6 +40,9 @@ export type VersionItem = {
   outcome: string;
   tone: PillTone;
   fileName: string;
+  mimeType: string;
+  /** Short-lived link to the uploaded file, when it exists in storage. */
+  fileUrl: string | null;
   restoredFrom: number | null;
 };
 
@@ -113,7 +116,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       .order("created_at"),
     supabase
       .from("asset_versions")
-      .select("id, version, created_at, submitted_by, change_summary, file_name, reviews(stage), version_disclosures(kind_id, text, placement)")
+      .select("id, version, created_at, submitted_by, change_summary, file_name, mime_type, storage_path, reviews(stage), version_disclosures(kind_id, text, placement)")
       .eq("asset_id", asset.dbId)
       .order("version", { ascending: false }),
     supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
@@ -180,6 +183,11 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
     top.push(item);
   }
 
+  /* signed links to the stored files (seeded demo versions have none, so they fall back to the drawn preview) */
+  const paths = (versions.data ?? []).map((v) => v.storage_path);
+  const signed = paths.length ? (await supabase.storage.from("asset-files").createSignedUrls(paths, 3600)).data ?? [] : [];
+  const urlFor = new Map(signed.filter((x) => x.signedUrl && !x.error).map((x) => [x.path, x.signedUrl]));
+
   /* versions with each review's outcome */
   const versionItems: VersionItem[] = (versions.data ?? []).map((v) => {
     const raw = (Array.isArray(v.reviews) ? v.reviews[0]?.stage : (v.reviews as { stage: DbStage } | null)?.stage) as DbStage | undefined;
@@ -194,6 +202,8 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       outcome: superseded ? "Replaced by a newer version" : raw === "revisions" ? "Changes requested" : stageLabel(st),
       tone: superseded ? "plain" : raw === "revisions" ? "warn" : stageTone(st),
       fileName: v.file_name,
+      mimeType: v.mime_type,
+      fileUrl: urlFor.get(v.storage_path) ?? null,
       restoredFrom: Number(v.change_summary.match(/^Restored from v(\d+)/)?.[1]) || null,
     };
   });

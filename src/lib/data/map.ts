@@ -122,5 +122,6 @@ export function assetFromRow(r: QueueRow, affiliateName: Map<string, string>, no
     submittedBy: r.version_submitted_by,
     approvedBy: r.final_signoff_by,
     brandApprovedBy: r.brand_approved_by,
+    nudgedAt: r.nudged_at,
   };
 }

@@ -42,6 +42,7 @@ export const FIELDS: Field[] = [
   { key: "channel", aliases: [], hint: "Channel", values: () => [...CHANNELS], get: (a) => [a.channel] },
   { key: "risk", aliases: ["tier"], hint: "Risk tier", values: () => ["High", "Standard", "Low"], get: (a) => [a.risk] },
   { key: "affiliate", aliases: ["partner"], hint: "Affiliate partner", values: () => ["none", ...AFFILIATES], get: (a) => [a.affiliate] },
+  { key: "nudged", aliases: ["nudge"], hint: "Nudged by the submitter", values: () => ["yes", "no"], get: (a) => [a.nudgedAt ? "yes" : "no"] },
   { key: "id", aliases: ["code"], hint: "Asset ID", values: () => [], get: (a) => [a.id] },
 ];
 

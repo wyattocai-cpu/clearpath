@@ -1273,3 +1273,124 @@
     font-weight: var(--weight-strong);
   }
 }
+
+@layer assembly {
+  .sub-file-preview {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border: 0;
+    background: var(--surface);
+  }
+  .sub-file-icon {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: var(--space-2);
+    height: 100%;
+  }
+  label.sub-drop {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* ---- Nudge ---- */
+  .nudge-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--status-warn, #b7791f);
+    color: var(--surface);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: 1px;
+  }
+  .board-card.nudged {
+    border-color: color-mix(in srgb, var(--status-warn, #b7791f) 55%, var(--line));
+  }
+}
+
+@layer assembly {
+  /* ---- Submissions (submitter home) ---- */
+  .subs-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tile.pass {
+    --c: var(--status-pass);
+  }
+  .subs-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--size-h3, 15px);
+  }
+  .subs-your-turn {
+    color: var(--status-warn);
+    font-weight: var(--weight-strong);
+  }
+  .subs-action {
+    text-align: right;
+    white-space: nowrap;
+  }
+  @media (max-width: 900px) {
+    .subs-tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+@layer assembly {
+  /* ---- Submitter's workspace status ---- */
+  .owner-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+  .owner-status.your-turn {
+    border-color: color-mix(in srgb, var(--status-warn) 50%, var(--line));
+    background: color-mix(in srgb, var(--status-warn) 6%, var(--surface));
+  }
+  .owner-status-main {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .owner-status-text {
+    font-size: var(--size-h3, 15px);
+    font-weight: var(--weight-strong);
+  }
+  .owner-status.your-turn .label {
+    color: var(--status-warn);
+  }
+  .owner-status-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  /* uploaded file in the viewer */
+  .creative-file {
+    padding: 0;
+    min-height: 480px;
+    display: grid;
+    background: var(--surface);
+  }
+  .creative-file img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .creative-file iframe {
+    width: 100%;
+    min-height: 640px;
+    border: 0;
+  }
+}

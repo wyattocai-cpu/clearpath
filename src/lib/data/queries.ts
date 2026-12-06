@@ -44,6 +44,7 @@ const KIND_LABEL: Record<string, string> = {
   assignment: "Assigned",
   escalation: "Escalated",
   changes_requested: "Changes requested",
+  nudge: "Nudge",
 };
 
 export const listNotifications = cache(async (): Promise<NotificationItem[]> => {

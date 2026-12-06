@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
-import { Avatar, Badge, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { Avatar, Badge, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
@@ -59,6 +59,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
   const [view, setView] = useStored<"table" | "board">("cp.queue.view", "table");
   const [tile, setTile] = useState<TileKey | null>(null);
   const [onlyMine, setOnlyMine] = useState(false);
+  const [onlyNudged, setOnlyNudged] = useState(false);
   const [product, setProduct] = useState<string | null>(null);
   const [channel, setChannel] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
@@ -74,6 +75,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
       if (!matchesQuery(a, parsed, qctx)) return false;
       if (tile && !TILES.find((t) => t.key === tile)!.test(a, currentUser.id)) return false;
       if (onlyMine && a.assigneeId !== currentUser.id) return false;
+      if (onlyNudged && !a.nudgedAt) return false;
       if (product && a.product !== product) return false;
       if (channel && a.channel !== channel) return false;
       if (stage && view === "table" && a.stage !== stage) return false;
@@ -84,12 +86,13 @@ export function QueueView({ assets }: { assets: Asset[] }) {
       sort === "due" ? cmp(dueDay(a), dueDay(b)) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
     );
     return list;
-  }, [ACTIVE, parsed, qctx, tile, onlyMine, product, channel, stage, risk, sort, view, currentUser.id]);
+  }, [ACTIVE, parsed, qctx, tile, onlyMine, onlyNudged, product, channel, stage, risk, sort, view, currentUser.id]);
 
   const clearAll = () => {
     setQuery("");
     setTile(null);
     setOnlyMine(false);
+    setOnlyNudged(false);
     setProduct(null);
     setChannel(null);
     setStage(null);
@@ -171,6 +174,12 @@ export function QueueView({ assets }: { assets: Asset[] }) {
           </button>
         )}
         <FilterChip label="Risk" value={risk} options={["High", "Standard", "Low"]} onChange={(v) => setRisk(v as Risk | null)} />
+        {(onlyNudged || ACTIVE.some((a) => a.nudgedAt)) && (
+          <button type="button" className={`chip ${onlyNudged ? "on" : ""}`} aria-pressed={onlyNudged} onClick={() => setOnlyNudged(!onlyNudged)}>
+            <span className="nudge-mark">!</span> Nudged <span className="tnum muted">{ACTIVE.filter((a) => a.nudgedAt).length}</span>
+            {onlyNudged && <X size={12} />}
+          </button>
+        )}
         <button type="button" className="toggle-field" onClick={() => setOnlyMine(!onlyMine)}>
           <span className="toggle" role="switch" aria-checked={onlyMine} />
           Only mine
@@ -259,7 +268,8 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
                     <div style={{ minWidth: 0 }}>
                       <Link href={`/assets/${a.id}`} className="name" onClick={(e) => e.stopPropagation()}>
                         {a.name}
-                      </Link>
+                      </Link>{" "}
+                      <NudgeMark at={a.nudgedAt} />
                       <div className="meta">
                         {a.id} · v{a.version}
                       </div>
@@ -317,7 +327,9 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
 
 function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => void }) {
   const dir = useDirectory();
-  const cols = BOARD_STAGES.map((s) => ({ stage: s, items: list.filter((a) => a.stage === s) }));
+  // Nudged assets rise to the top of their column (most recent nudge first).
+  const nudgeOrder = (a: Asset, b: Asset) => (b.nudgedAt ?? "").localeCompare(a.nudgedAt ?? "");
+  const cols = BOARD_STAGES.map((s) => ({ stage: s, items: list.filter((a) => a.stage === s).sort(nudgeOrder) }));
   const max = Math.max(1, ...cols.map((c) => c.items.length));
   return (
     <div className="q-board">
@@ -338,13 +350,15 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
               {c.items.map((a) => (
                 <article
                   key={a.id}
-                  className={`board-card ${isStuck(a) ? "stuck" : ""}`}
+                  className={`board-card ${isStuck(a) ? "stuck" : ""} ${a.nudgedAt ? "nudged" : ""}`}
                   tabIndex={0}
                   onClick={() => onOpen(a)}
                   onKeyDown={(e) => e.key === "Enter" && onOpen(a)}
                 >
                   <Thumb asset={a} />
-                  <div className="name">{a.name}</div>
+                  <div className="name">
+                    <NudgeMark at={a.nudgedAt} /> {a.name}
+                  </div>
                   <div className="sub">{a.product}</div>
                   <div className="foot">
                     <RiskPill risk={a.risk} />
