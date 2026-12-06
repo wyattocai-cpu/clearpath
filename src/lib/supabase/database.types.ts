@@ -737,6 +737,9 @@ isOneToOne: false
 "nudge_review":
 { Args: { "p_review_id": string }; Returns: string
                            },
+"log_mcp_access":
+{ Args: { "p_tool": string; "p_arguments": Json; "p_asset_ids": string[]; "p_result_count": number | null; "p_outcome": string }; Returns: undefined
+                           },
 "write_audit":
 { Args: { "p_action": string,"p_after"?: Json,"p_asset_id": string,"p_before"?: Json,"p_target"?: string,"p_version_id": string }; Returns: undefined
                            }
