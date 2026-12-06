@@ -80,7 +80,7 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
               </Link>{" "}
               <NudgeMark at={a.nudgedAt} />
               <div className="meta">
-                {a.id} · v{a.version} · {a.product} · {a.channel}
+                {a.id} v{a.version}, {a.product}, {a.channel}
               </div>
             </div>
           </div>

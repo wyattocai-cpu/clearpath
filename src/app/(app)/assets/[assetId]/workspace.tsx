@@ -214,7 +214,8 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           <div className="ws-title-row">
             <h1>{asset.name}</h1>
             <Badge>v{asset.version}</Badge>
-            <StagePill stage={stage} />
+            {/* A banner below already names these stages; don't say it twice. */}
+            {!(["locked", "published", "escalation", "expired", "withdrawn"].includes(stage) || (stage === "revisions" && !isOwnerView)) && <StagePill stage={stage} />}
             {canTriage ? (
               <select
                 className="select ws-risk"
@@ -250,7 +251,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                 .filter((u) => u.active && u.id !== review.submittedBy && u.roles.some((r) => ["REV", "LEG", "PRN", "BRD"].includes(r)))
                 .map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name} · {roleName(u.roles[0])}
+                    {u.name}, {roleName(u.roles[0])}
                   </option>
                 ))}
             </select>
@@ -290,7 +291,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         <div className="banner info">
           <Lock size={14} />
           <span>
-            Signed off by <strong>{dir.get(review.finalSignoffBy)?.name ?? "the principal"}</strong>
+            <strong>{stage === "published" ? "Published." : "Locked."}</strong> Signed off by <strong>{dir.get(review.finalSignoffBy)?.name ?? "the principal"}</strong>
             {review.finalSignoffAt && ` on ${new Date(review.finalSignoffAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}. This
             version is read-only; changes create a new version.
           </span>
@@ -308,7 +309,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
         <div className="banner warn">
           <AlertTriangle size={14} />
           <span>
-            Changes requested{review.revisionBy ? ` by ${dir.get(review.revisionBy)?.name ?? "a reviewer"}` : ""}: {failed} failing item{failed === 1 ? "" : "s"} and{" "}
+            <strong>Changes requested</strong>{review.revisionBy ? ` by ${dir.get(review.revisionBy)?.name ?? "a reviewer"}` : ""}: {failed} failing item{failed === 1 ? "" : "s"} and{" "}
             {openComments} open comment{openComments === 1 ? "" : "s"}. The submitter uploads a new version to continue.
             {review.revisionNote && <span className="revision-note">“{review.revisionNote}”</span>}
           </span>
@@ -317,13 +318,13 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
       {stage === "expired" && (
         <div className="banner fail">
           <AlertTriangle size={14} />
-          <span>This asset was pulled. It must not be used in market.</span>
+          <span><strong>Expired.</strong> This asset was pulled and must not be used in market.</span>
         </div>
       )}
       {stage === "withdrawn" && (
         <div className="banner info">
           <Info size={14} />
-          <span>This submission was withdrawn by its submitter.</span>
+          <span><strong>Withdrawn</strong> by its submitter.</span>
         </div>
       )}
       {viewingOld && (
@@ -336,7 +337,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
             </button>
             {canRestore && (
               <>
-                {" · "}
+                {" or "}
                 <button type="button" className="link" onClick={() => restore(version)}>
                   Restore this version
                 </button>
@@ -368,7 +369,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
             <select className="select" style={{ width: 240 }} value={version} onChange={(e) => setVersion(Number(e.target.value))} aria-label="Version">
               {versions.map((v) => (
                 <option key={v.version} value={v.version}>
-                  v{v.version} · {v.date} · {dir.get(v.byId)?.name ?? "—"}
+                  v{v.version}, {v.date}, {dir.get(v.byId)?.name ?? "unknown"}
                 </option>
               ))}
             </select>
@@ -391,7 +392,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                   .filter((v) => v.version !== version)
                   .map((v) => (
                     <option key={v.version} value={v.version}>
-                      with v{v.version} · {v.date}
+                      with v{v.version}, {v.date}
                     </option>
                   ))}
               </select>
@@ -495,10 +496,10 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                 <div className="ws-progress">
                   <div className="row">
                     <span className="strong tnum">
-                      {passed} of {items.length}
+                      {passed} of {items.length} passed
                     </span>
                     <span className="muted">
-                      · {unchecked} to check · {failed} failing
+                      {unchecked} to check, {failed} failing
                     </span>
                     {canCheck && (
                       <button
@@ -799,7 +800,7 @@ function CheckRow({
             <button type="button" className="ai-toggle" aria-expanded={aiExpanded} onClick={() => setAiShown(!aiShown)} disabled={aiOpen}>
               <span className="tag ai">
                 <Sparkles size={9} aria-hidden /> {item.ai.verdict === "flagged" ? "AI flagged" : item.ai.verdict === "ok" ? "AI: looks OK" : "AI: can’t tell"}
-                {item.ai.override ? " · overridden" : ""}
+                {item.ai.override ? " (overridden)" : ""}
               </span>
               {(item.ai.finding || item.ai.override) && (aiExpanded ? <ChevronUp size={12} className="chev" /> : <ChevronDown size={12} className="chev" />)}
             </button>
@@ -885,7 +886,7 @@ function PitfallControl({
           <Repeat2 size={12} aria-hidden />
           <span>
             <span className="muted">Common pitfall:</span> <span className="strong">{p.title}</span>
-            {p.status === "pending" && <span className="muted"> · pending approval</span>}
+            {p.status === "pending" && <span className="muted"> (pending approval)</span>}
           </span>
         </div>
       ))}
@@ -908,7 +909,7 @@ function PitfallControl({
                         {p.title} {p.status === "pending" && <span className="tag">Pending</span>}
                       </div>
                       <div className="small muted">
-                        {p.guidance} · seen {p.seen}×
+                        {p.guidance} Seen {p.seen} {p.seen === 1 ? "time" : "times"}.
                       </div>
                     </div>
                     <button type="button" className="btn sm" onClick={() => onAction(() => markPitfallSeen(p.id, item.id), "Recorded as seen again")}>

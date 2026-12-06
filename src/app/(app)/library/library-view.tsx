@@ -214,7 +214,7 @@ export function LibraryView({ assets: ASSETS }: { assets: Asset[] }) {
                           <div>
                             <div className="name">{a.name}</div>
                             <div className="meta">
-                              {a.id} · v{a.version}
+                              {a.id} v{a.version}
                             </div>
                           </div>
                         </div>
@@ -271,7 +271,7 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
         <div className="drawer-head">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="section-label">
-              {asset.product} · {asset.channel} · <span className="mono">{asset.id}</span>
+              {asset.product}, {asset.channel} <span className="mono">{asset.id}</span>
             </div>
             <h2 style={{ margin: "4px 0 6px" }}>{asset.name}</h2>
             <div className="row">
@@ -318,7 +318,7 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
                 <dd>{asset.affiliate ?? "None"}</dd>
                 <dt>Current version</dt>
                 <dd>
-                  v{asset.version} · submitted {asset.updated}
+                  v{asset.version}, submitted {asset.updated}
                 </dd>
                 <dt>Risk tier</dt>
                 <dd>

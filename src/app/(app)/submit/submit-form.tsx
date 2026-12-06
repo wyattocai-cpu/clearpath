@@ -343,7 +343,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
       <div className="sub-flow">
         <div className="page-head">
           <h1>{base ? `New version of ${base.title}` : "New submission"}</h1>
-          {base && <span className="meta">{`${base.code} · will become v${base.version + 1}`}</span>}
+          {base && <span className="meta">{`${base.code} will become v${base.version + 1}`}</span>}
         </div>
 
         <PitfallTips pitfalls={ref.pitfalls} groups={groups} narrowed={!!category && !!dbChannel} />
@@ -494,7 +494,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
                           <span className={`tag ${r.verdict === "ok" ? "pass" : ""}`}>{r.verdict === "ok" ? "Looks OK" : "Can’t tell"}</span>
                           <span>
                             <span className="strong">{r.title}</span> <span className="code mono muted">{r.code}</span>
-                            {r.finding && <span className="muted"> · {r.finding}</span>}
+                            {r.finding && <span className="muted">: {r.finding}</span>}
                           </span>
                         </li>
                       ))}

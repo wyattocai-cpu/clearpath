@@ -82,7 +82,7 @@ export function LoginForm() {
               <button type="button" className="link small" onClick={() => setEmail(a.email)}>
                 {a.name}
               </button>
-              <span className="small muted"> · {a.role}</span>
+              <span className="small muted">, {a.role}</span>
               <div className="small muted mono">{a.email}</div>
             </li>
           ))}

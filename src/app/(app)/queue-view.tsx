@@ -288,7 +288,7 @@ function QueueTable({ list, show, onOpen, onClear, sort }: { list: Asset[]; show
                       </Link>{" "}
                       <NudgeMark at={a.nudgedAt} />
                       {(show("id") || show("version")) && (
-                        <div className="meta">{[show("id") && a.id, show("version") && `v${a.version}`].filter(Boolean).join(" · ")}</div>
+                        <div className="meta">{[show("id") && a.id, show("version") && `v${a.version}`].filter(Boolean).join(" ")}</div>
                       )}
                     </div>
                   </div>
@@ -376,7 +376,7 @@ function QueueBoard({ list, show, onOpen }: { list: Asset[]; show: Show; onOpen:
                   <div className="name">{a.name}</div>
                   {(show("product") || show("channel") || show("id")) && (
                     <div className="card-meta">
-                      {(show("product") || show("channel")) && <div>{[show("product") && a.product, show("channel") && a.channel].filter(Boolean).join(" · ")}</div>}
+                      {(show("product") || show("channel")) && <div>{[show("product") && a.product, show("channel") && a.channel].filter(Boolean).join(", ")}</div>}
                       {show("id") && <div className="mono">{a.id}</div>}
                     </div>
                   )}

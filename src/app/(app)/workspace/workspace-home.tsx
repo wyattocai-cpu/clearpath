@@ -17,7 +17,7 @@ export function WorkspaceHome({ assets, mine, mineLabel }: { assets: AssetIndexI
         <span className="mono small muted">{a.id}</span>
         <span className="ws-home-name">{a.name}</span>
         <span className="small muted hide-narrow">
-          {a.product} · {a.channel}
+          {a.product}, {a.channel}
         </span>
         <StagePill stage={a.stage} />
       </Link>

@@ -137,23 +137,23 @@ function PitfallCard({ p, canApprove, busy, run }: { p: PitfallRow; canApprove: 
       )}
 
       <div className="small muted pitfall-meta">
-        Proposed by <Person userId={p.proposedBy} /> · {fmt(p.proposedAt)}
+        Proposed by <Person userId={p.proposedBy} /> on {fmt(p.proposedAt)}
         {p.source && (
           <>
-            {" "}
-            · from{" "}
+            , from{" "}
             <Link href={`/assets/${p.source.code}`} className="link">
               {p.source.code}
             </Link>
           </>
         )}
+        .
         {p.decidedBy && p.decidedAt && (
           <>
             {" "}
-            · {p.status === "active" ? "approved" : p.status} by <Person userId={p.decidedBy} /> · {fmt(p.decidedAt)}
+            {p.status === "active" ? "Approved" : p.status === "rejected" ? "Rejected" : "Retired"} by <Person userId={p.decidedBy} /> on {fmt(p.decidedAt)}.
           </>
         )}
-        {p.note && <> · “{p.note}”</>}
+        {p.note && <> “{p.note}”</>}
       </div>
 
       {canApprove && (p.status === "pending" || p.status === "active") && (

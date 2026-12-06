@@ -177,8 +177,8 @@ function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: R
       </nav>
     );
   }
-  const title = pathname === "/submissions" ? "Submissions" : pathname === "/workspace" ? "Workspace" : pathname === "/profile" ? "Profile" : pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
-  return <div className="topbar-title">{title}</div>;
+  // Top-level pages name themselves in their own heading; the bar only carries breadcrumbs.
+  return <div className="topbar-title" />;
 }
 
 function GlobalSearch() {
