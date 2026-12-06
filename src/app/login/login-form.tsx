@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 import { type SignInState, signIn } from "@/lib/auth/actions";
+import { LogoMark } from "@/components/logo-mark";
 
 /** Demo accounts (all share one demo password). Lets testers switch roles quickly. */
 const DEMO_ACCOUNTS = [
@@ -27,7 +28,9 @@ export function LoginForm() {
       <form className="login-form" action={action}>
         <input type="hidden" name="next" value={next} />
         <div className="login-logo">
-          <span className="logo-mark">CP</span>
+          <span className="logo-mark">
+            <LogoMark size={20} />
+          </span>
           <span className="logo-word">Clearpath</span>
         </div>
         <h1>Sign in to Clearpath</h1>

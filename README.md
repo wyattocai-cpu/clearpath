@@ -101,3 +101,8 @@ The research and design thinking behind this project:
 
 1. [Part 1 — Research](docs/part-1-research.md): compliance requirements by product, user roles, the approval flow, and pain points.
 2. [Part 2 — Design](docs/part-2-design.md): stack choices and page structure.
+
+
+## Demo Password
+<br>
+`clearpath-demo-6e54d8`

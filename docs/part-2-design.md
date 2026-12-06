@@ -61,3 +61,13 @@ Normally, I would use Figma and create my wireframes from scratch. Given the tim
 <img src="../docs/assets/iteration1.png" alt="Iteration1" width="30%" />
 <img src="../docs/assets/iteration2.png" alt="Iteration2" width="30%" />
 <img src="../docs/assets/iteration3.png" alt="Iteration3" width="30%" />
+
+<br>
+From these rough layouts, I chose my favorites and added type, styling, etc. Still very rough.
+<br>
+
+
+<img src="../docs/assets/wireframe1.png" alt="wireframe1" width="40%" />
+<img src="../docs/assets/wireframe2.png" alt="wireframe2" width="40%" />
+<img src="../docs/assets/wireframe3.png" alt="wireframe3" width="40%" />
+<img src="../docs/assets/wireframe4.png" alt="wireframe4" width="40%" />
