@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, Check, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
+import { AlertTriangle, BellRing, Check, CheckCheck, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -13,6 +13,7 @@ import { markPitfallSeen, proposePitfall } from "@/lib/actions/pitfalls";
 import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/domain";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
 import { type Area, Markup } from "./markup";
+import { useChecklist } from "./use-checklist";
 
 type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 
@@ -52,8 +53,19 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asset.id]);
 
+  const flash = (text: string, error = false) => {
+    setToast({ text, error });
+    window.setTimeout(() => setToast(null), error ? 5000 : 2600);
+  };
+
   const stage = asset.stage;
-  const items = checklist.flatMap((g) => g.items);
+  // Results change on screen at once and save in the background (see useChecklist).
+  const sheet = useChecklist(
+    checklist.flatMap((g) => g.items),
+    (message) => flash(message, true),
+  );
+  const liveChecklist = checklist.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, result: sheet.resultOf(i) })) }));
+  const items = liveChecklist.flatMap((g) => g.items);
   const passed = items.filter((i) => i.result === "pass" || i.result === "na").length;
   const failed = items.filter((i) => i.result === "fail").length;
   const unchecked = items.filter((i) => i.result === "pending").length;
@@ -63,9 +75,9 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     isOwnerView && failed > 0
       ? [
           { regulation: "To fix", name: "Failing checks, with your reviewer’s notes", items: items.filter((i) => i.result === "fail"), toFix: true },
-          ...checklist.map((g) => ({ ...g, items: g.items.filter((i) => i.result !== "fail"), toFix: false })).filter((g) => g.items.length),
+          ...liveChecklist.map((g) => ({ ...g, items: g.items.filter((i) => i.result !== "fail"), toFix: false })).filter((g) => g.items.length),
         ]
-      : checklist.map((g) => ({ ...g, toFix: false }));
+      : liveChecklist.map((g) => ({ ...g, toFix: false }));
 
   const viewingOld = version !== asset.version;
   const closed = stage === "locked" || stage === "published" || stage === "expired" || stage === "withdrawn";
@@ -113,11 +125,6 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   /** Revisions and Escalation only appear on the stage bar if this asset ever went through them. */
   const shownStages = STAGES.filter((s) => (s.key !== "revisions" && s.key !== "escalation") || s.key === stage || everVisited.includes(s.key));
 
-  const flash = (text: string, error = false) => {
-    setToast({ text, error });
-    window.setTimeout(() => setToast(null), error ? 5000 : 2600);
-  };
-
   /** Run a server action; show the database's message if it refuses. */
   const run = (action: () => Promise<ActionResult>, success?: string) =>
     startTransition(async () => {
@@ -126,7 +133,12 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
       else if (success) flash(success);
     });
 
-  const move = (m: Move, success: string, reason?: string) => run(() => moveReview(review.id, m, { reason }), success);
+  // Unsaved checklist clicks go first, so the database judges what's on screen.
+  const move = (m: Move, success: string, reason?: string) =>
+    run(async () => {
+      await sheet.flush();
+      return moveReview(review.id, m, { reason });
+    }, success);
 
   const blockedReason =
     // Mirrors the database: every item answered (pass or n/a), none failing.
@@ -488,6 +500,30 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                     <span className="muted">
                       · {unchecked} to check · {failed} failing
                     </span>
+                    {canCheck && (
+                      <button
+                        type="button"
+                        className="btn sm ghost ws-checkall"
+                        onClick={() =>
+                          unchecked > 0
+                            ? // Check all: every unchecked item passes; failures and n/a stay.
+                              sheet.set(items.filter((i) => i.result === "pending").map((i) => ({ id: i.id, result: "pass" as const })), { now: true })
+                            : // Uncheck all: passes and n/a go back to unchecked; failures stay.
+                              sheet.set(items.filter((i) => i.result === "pass" || i.result === "na").map((i) => ({ id: i.id, result: "pending" as const })), { now: true })
+                        }
+                        disabled={unchecked === 0 && passed === 0}
+                      >
+                        {unchecked > 0 ? (
+                          <>
+                            <CheckCheck size={13} aria-hidden /> Check all
+                          </>
+                        ) : (
+                          <>
+                            <RotateCcw size={12} aria-hidden /> Uncheck all
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                   <div className="progress" aria-hidden>
                     <span className="p-pass" style={{ width: `${(passed / Math.max(1, items.length)) * 100}%` }} />
@@ -546,10 +582,12 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                           aiOpen={aiAll}
                           key={it.id}
                           item={it}
-                          editable={canCheck && !pending}
+                          editable={canCheck}
                           pin={comments.find((c) => c.checklistItemId === it.id)?.pin ?? null}
                           onPin={showPin}
-                          onSet={(r, note) => run(() => setCheckResult(it.id, r, note))}
+                          onSet={(r, note) =>
+                            r === "fail" ? run(() => sheet.markFailed(it.id, () => setCheckResult(it.id, "fail", note))) : sheet.set([{ id: it.id, result: r }])
+                          }
                           canPropose={allowed("pitfall.propose")}
                           onPitfall={run}
                         />

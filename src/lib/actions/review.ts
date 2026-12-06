@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -27,6 +27,30 @@ async function firstActiveWithRole(supabase: Awaited<ReturnType<typeof createCli
 
 /* ---------------- Checklist ---------------- */
 
+/**
+ * Save several checklist results at once (pass / n/a / unchecked), as the workspace batches clicks.
+ * Doesn't re-render anything: the workspace already shows these results, and nothing else displays them.
+ * The database checks each row (who may complete it, read-only snapshots) and audits each change.
+ */
+export async function saveCheckResults(changes: { id: string; result: Exclude<CheckResult, "fail"> }[]): Promise<ActionResult> {
+  if (!changes.length) return { ok: true };
+  if (changes.length > 200) return { ok: false, error: "Too many changes at once." };
+  const supabase = await createClient();
+  const byResult = new Map<Exclude<CheckResult, "fail">, string[]>();
+  for (const c of changes) {
+    if (!["pass", "na", "pending"].includes(c.result)) return { ok: false, error: "A failure needs a note." };
+    byResult.set(c.result, [...(byResult.get(c.result) ?? []), c.id]);
+  }
+  const outcomes = await Promise.all(
+    [...byResult].map(([result, ids]) => supabase.from("review_checklist_items").update({ result }).in("id", ids).select("id")),
+  );
+  const failed = outcomes.find((o) => o.error);
+  if (failed?.error) return fail(failed.error.message);
+  // RLS skips rows the user can't change instead of erroring.
+  if (outcomes.reduce((n, o) => n + (o.data?.length ?? 0), 0) < changes.length) return { ok: false, error: "You can’t change some of these checklist items." };
+  return { ok: true };
+}
+
 /** Set a checklist result. A failure needs a note, which also becomes a comment linked to the item. */
 export async function setCheckResult(itemId: string, result: CheckResult, note?: string): Promise<ActionResult> {
   const supabase = await createClient();
@@ -52,7 +76,9 @@ export async function setCheckResult(itemId: string, result: CheckResult, note?:
       });
     }
   }
-  return done();
+  // Only this page shows the result and its comment.
+  refresh();
+  return { ok: true };
 }
 
 /* ---------------- Comments ---------------- */

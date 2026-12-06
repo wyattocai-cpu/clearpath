@@ -1931,3 +1931,13 @@
     margin-top: 4px;
   }
 }
+
+@layer components {
+  /* Checklist header: Check all / Uncheck all sits at the right of the progress line. */
+  .ws-progress .ws-checkall {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
