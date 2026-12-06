@@ -3,12 +3,15 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 
 /** Bump when the prompt or schema changes; recorded with every pre-check for the audit trail. */
-export const PRECHECK_PROMPT_VERSION = "2026-12-06.2";
+export const PRECHECK_PROMPT_VERSION = "2026-12-06.3";
 export const PRECHECK_MODEL = "claude-opus-5-5";
 
-export type CheckItem = { code: string; regulation: string; title: string; guidance: string; isBlocker: boolean };
+/** A common pitfall reviewers approved for a checklist item; `ref` is a short handle for this prompt (P1, P2…). */
+export type PromptPitfall = { ref: string; title: string; guidance: string; example: string | null };
+export type CheckItem = { code: string; regulation: string; title: string; guidance: string; isBlocker: boolean; pitfalls?: PromptPitfall[] };
 export type AiVerdict = "ok" | "flagged" | "unsure";
-export type PrecheckResult = { code: string; verdict: AiVerdict; finding: string };
+/** `pitfall` is the ref of the known pitfall a flag matches, if any. */
+export type PrecheckResult = { code: string; verdict: AiVerdict; finding: string; pitfall?: string | null };
 export const PLACEMENTS = ["below_headline", "near_cta", "footer", "top_of_page"] as const;
 export type FoundDisclosure = { name: string; text: string; placement: (typeof PLACEMENTS)[number] };
 
@@ -50,6 +53,8 @@ For each checklist item, give one verdict, judged only from what the asset itsel
 - "flagged": the asset visibly falls short. The finding must name the specific content and where it is (headline, footer, CTA, image), and say what to change.
 - "unsure": the item can't be judged from the asset alone (it depends on records, current rates, send times, consent or anything outside the file), or the asset is genuinely ambiguous. Say what a reviewer would need to confirm.
 
+Some checklist items list common pitfalls: mistakes Clearpath's reviewers keep catching on that item. Check specifically for each one, since they are the likeliest problems. A pitfall is something to look for, not evidence: flag it only if this asset actually shows it. When a flag is an instance of a listed pitfall, give that pitfall's ref (such as "P2") in the result's pitfall field; otherwise leave it null.
+
 Flag only what you can point to in the asset. A wrong flag costs the submitter time and erodes trust in the check; a miss is caught by human review, which always follows. When in doubt between "flagged" and "unsure", choose "unsure".
 
 You are also given the disclosures this kind of asset needs, with example wording. For each one you find in the asset, copy its text exactly as it appears and say where it is. Leave out any you don't find; don't write wording that isn't there.
@@ -64,6 +69,7 @@ const Output = z.object({
       code: z.string(),
       verdict: z.enum(["ok", "flagged", "unsure"]),
       finding: z.string(),
+      pitfall: z.string().nullable(),
     }),
   ),
   disclosures: z.array(
@@ -97,7 +103,12 @@ function describe(input: PrecheckInput): string {
     `Placements: ${PLACEMENTS.join(", ")}.`,
     "",
     "Checklist items:",
-    ...input.items.map((i) => `- ${i.code} [${i.regulation}${i.isBlocker ? ", blocker" : ""}] ${i.title}. Guidance: ${i.guidance}`),
+    ...input.items.flatMap((i) => [
+      `- ${i.code} [${i.regulation}${i.isBlocker ? ", blocker" : ""}] ${i.title}. Guidance: ${i.guidance}`,
+      ...(i.pitfalls?.length
+        ? ["  Common pitfalls on this item:", ...i.pitfalls.map((p) => `  - ${p.ref}: ${p.title}. ${p.guidance}${p.example ? ` Example seen before: "${p.example}"` : ""}`)]
+        : []),
+    ]),
   ];
   if (input.file.mimeType === "text/html") {
     lines.push("", "The asset is an HTML email or page. You see its markup only: images it references aren't visible, so treat anything that depends on them as unsure.");
@@ -139,7 +150,10 @@ export async function runPrecheck(input: PrecheckInput): Promise<{ results: Prec
   const byCode = new Map(out.results.map((r) => [r.code.trim().toUpperCase(), r]));
   const results: PrecheckResult[] = input.items.map((i) => {
     const r = byCode.get(i.code.toUpperCase());
-    return r ? { code: i.code, verdict: r.verdict, finding: r.finding.trim() } : { code: i.code, verdict: "unsure", finding: "The AI didn't assess this item." };
+    if (!r) return { code: i.code, verdict: "unsure", finding: "The AI didn't assess this item.", pitfall: null };
+    // Keep a pitfall ref only on a flag, and only if it's one listed for this item.
+    const ref = r.verdict === "flagged" && r.pitfall ? r.pitfall.trim().toUpperCase() : null;
+    return { code: i.code, verdict: r.verdict, finding: r.finding.trim(), pitfall: ref && i.pitfalls?.some((p) => p.ref === ref) ? ref : null };
   });
   const wanted = new Set(input.context.disclosureKinds.map((k) => k.name.toLowerCase()));
   const disclosures = out.disclosures.filter((d) => d.text.trim() && wanted.has(d.name.trim().toLowerCase())).map((d) => ({ ...d, text: d.text.trim() }));

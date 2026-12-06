@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, Check, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
+import { AlertTriangle, BellRing, Check, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
+import { markPitfallSeen, proposePitfall, withdrawPitfall } from "@/lib/actions/pitfalls";
 import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/domain";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
 import { type Area, Markup } from "./markup";
@@ -548,6 +549,8 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                           pin={comments.find((c) => c.checklistItemId === it.id)?.pin ?? null}
                           onPin={showPin}
                           onSet={(r, note) => run(() => setCheckResult(it.id, r, note))}
+                          canPropose={allowed("pitfall.propose")}
+                          onPitfall={run}
                         />
                       ))}
                     </ul>
@@ -704,8 +707,13 @@ function CheckRow({
   pin,
   onPin,
   onSet,
+  canPropose,
+  onPitfall,
 }: {
   item: ChecklistItem;
+  /** Can mark failures as common pitfalls (pitfall.propose). */
+  canPropose: boolean;
+  onPitfall: (action: () => Promise<ActionResult>, success?: string) => void;
   /** Expand the AI note (set for all items from the checklist header). */
   aiOpen: boolean;
   editable: boolean;
@@ -754,6 +762,11 @@ function CheckRow({
               {(item.ai.finding || item.ai.override) && (aiExpanded ? <ChevronUp size={12} className="chev" /> : <ChevronDown size={12} className="chev" />)}
             </button>
             {aiExpanded && item.ai.finding && <p className="ai-note muted">{item.ai.finding}</p>}
+            {aiExpanded && item.ai.pitfall && (
+              <p className="ai-note pitfall-match">
+                <Repeat2 size={11} aria-hidden /> Known pitfall: {item.ai.pitfall}
+              </p>
+            )}
             {aiExpanded && item.ai.override && (
               <div className="override">
                 <span className="strong">Submitter overrode:</span> {item.ai.override}
@@ -796,11 +809,128 @@ function CheckRow({
                   See pin {pin}
                 </button>
               )}
+              {(canPropose || item.pitfalls.some((p) => p.onThisItem)) && <PitfallControl item={item} canPropose={canPropose} onAction={onPitfall} />}
             </div>
           )
         )}
       </div>
     </li>
+  );
+}
+
+/** On a failed item: mark it as a common pitfall (new or seen again). */
+function PitfallControl({
+  item,
+  canPropose,
+  onAction,
+}: {
+  item: ChecklistItem;
+  canPropose: boolean;
+  onAction: (action: () => Promise<ActionResult>, success?: string) => void;
+}) {
+  const me = useCurrentUser();
+  const [open, setOpen] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const [title, setTitle] = useState("");
+  const [guidance, setGuidance] = useState(item.note ?? "");
+  const [example, setExample] = useState("");
+  const linked = item.pitfalls.filter((p) => p.onThisItem);
+  return (
+    <div className="pitfall-ctl">
+      <div className="row" style={{ gap: 6 }}>
+        {linked.map((p) => (
+          <span key={p.id} className={`tag pitfall ${p.status}`} title={p.guidance}>
+            <Repeat2 size={10} aria-hidden /> {p.title}
+            {p.status === "pending" && " · pending"}
+          </span>
+        ))}
+        {canPropose && (
+          <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {linked.length ? "Pitfalls…" : "Mark as common pitfall"}
+          </button>
+        )}
+      </div>
+      {open && canPropose && (
+        <div className="pitfall-panel">
+          {item.pitfalls.length > 0 && (
+            <>
+              <div className="label">Known pitfalls for {item.code}</div>
+              <ul className="pitfall-list">
+                {item.pitfalls.map((p) => (
+                  <li key={p.id}>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="strong">
+                        {p.title} {p.status === "pending" && <span className="tag">Pending</span>}
+                      </div>
+                      <div className="small muted">
+                        {p.guidance} · seen {p.seen}×
+                      </div>
+                    </div>
+                    {p.onThisItem ? (
+                      p.status === "pending" && p.proposedBy === me.id && p.seen <= 1 ? (
+                        <button type="button" className="btn sm ghost" onClick={() => onAction(() => withdrawPitfall(p.id), "Proposal withdrawn")}>
+                          Withdraw
+                        </button>
+                      ) : (
+                        <span className="small muted row" style={{ gap: 4 }}>
+                          <Check size={12} aria-hidden /> Recorded
+                        </span>
+                      )
+                    ) : (
+                      <button type="button" className="btn sm" onClick={() => onAction(() => markPitfallSeen(p.id, item.id), "Recorded as seen again")}>
+                        Seen here
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {proposing ? (
+            <form
+              className="pitfall-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onAction(async () => {
+                  const r = await proposePitfall({ checklistItemId: item.id, title, guidance, example });
+                  if (r.ok) {
+                    setProposing(false);
+                    setOpen(false);
+                  }
+                  return r;
+                }, "Proposed. A principal or admin will review it.");
+              }}
+            >
+              <label className="field">
+                <span className="label">Short title</span>
+                <input className="input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Go-to APR only in the footer" autoFocus />
+              </label>
+              <label className="field">
+                <span className="label">What to look for</span>
+                <textarea className="textarea" value={guidance} maxLength={600} onChange={(e) => setGuidance(e.target.value)} placeholder="Put the go-to APR right next to the intro offer, not only in the footer." />
+              </label>
+              <label className="field">
+                <span className="label">Example wording (optional)</span>
+                <input className="input" value={example} maxLength={400} onChange={(e) => setExample(e.target.value)} placeholder="Quote from this asset" />
+              </label>
+              <div className="row">
+                <button type="submit" className="btn sm primary" disabled={title.trim().length < 3 || guidance.trim().length < 10}>
+                  Propose pitfall
+                </button>
+                <button type="button" className="btn sm ghost" onClick={() => setProposing(false)}>
+                  Cancel
+                </button>
+                <span className="small muted">A principal or admin approves it before the AI uses it.</span>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className="btn sm ghost" onClick={() => setProposing(true)}>
+              <Plus size={12} /> Propose a new pitfall
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

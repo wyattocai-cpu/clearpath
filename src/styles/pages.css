@@ -1784,3 +1784,137 @@
     background: var(--accent);
   }
 }
+
+@layer components {
+  /* Common pitfalls on a failed checklist item */
+  .pitfall-ctl {
+    margin-top: 6px;
+  }
+  .tag.pitfall {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--status-warn, var(--ink));
+    border-color: color-mix(in srgb, var(--status-warn, var(--ink)) 35%, var(--surface));
+  }
+  .tag.pitfall.pending {
+    color: var(--ink-muted);
+    border-color: var(--line);
+  }
+  .pitfall-panel {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding: var(--space-3);
+    border: var(--border-width) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+  .pitfall-panel > .btn {
+    justify-self: start;
+  }
+  .pitfall-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pitfall-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .pitfall-form {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .ai-note.pitfall-match {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink);
+  }
+}
+
+@layer components {
+  /* Common pitfalls page */
+  .pitfalls {
+    max-width: 860px;
+  }
+  .pitfall-cards {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pitfall-card {
+    padding: var(--space-4);
+  }
+  .pitfall-card-head,
+  .pitfall-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+  }
+  .pitfall-card-head .spacer,
+  .pitfall-actions .spacer {
+    flex: 1;
+  }
+  .pitfall-card .code {
+    font-family: var(--font-mono, monospace);
+    font-size: var(--size-small);
+    color: var(--ink-muted);
+  }
+  .pitfall-example {
+    margin: 8px 0 0;
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--line);
+    color: var(--ink-muted);
+  }
+  .pitfall-meta {
+    margin-top: var(--space-3);
+  }
+  .pitfall-actions {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--border-width) solid var(--line);
+  }
+  .pitfall-actions .input.sm {
+    max-width: 240px;
+  }
+}
+
+@layer components {
+  /* Submission form: common pitfalls invitation */
+  .sub-pitfalls {
+    margin-bottom: var(--space-4);
+  }
+  .sub-pitfalls .row {
+    gap: 6px;
+  }
+  .sub-pitfalls .link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .sub-pitfalls-body {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .sub-pitfalls-body ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+  }
+  .sub-pitfalls-body li + li {
+    margin-top: 4px;
+  }
+}

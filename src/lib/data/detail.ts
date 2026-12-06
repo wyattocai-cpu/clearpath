@@ -14,9 +14,12 @@ export type ChecklistItem = {
   result: CheckResult;
   note: string | null;
   completedBy: string | null;
-  /** AI pre-check verdict for this item, its finding, and the submitter's override reason. */
-  ai: { verdict: "ok" | "flagged" | "unsure"; finding: string | null; override: string | null } | null;
+  /** AI pre-check verdict for this item, its finding, the submitter's override reason, and the known pitfall it matched. */
+  ai: { verdict: "ok" | "flagged" | "unsure"; finding: string | null; override: string | null; pitfall: string | null } | null;
+  /** Open pitfalls for this checklist item (pending ones only for people who can propose or approve). */
+  pitfalls: ItemPitfall[];
 };
+export type ItemPitfall = { id: string; title: string; guidance: string; status: "pending" | "active"; seen: number; proposedBy: string; onThisItem: boolean };
 export type ChecklistGroup = { regulation: string; name: string; items: ChecklistItem[] };
 
 export type Anchor = { x: number; y: number; w?: number; h?: number };
@@ -120,12 +123,12 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
   const [review, items, comments, versions, kinds, allReviews, audit] = await Promise.all([
     supabase
       .from("reviews")
-      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, revision_note, revision_requested_by, asset_versions(submitted_by, ai_prechecks(status, status_reason, model))")
+      .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, revision_note, revision_requested_by, asset_versions(submitted_by, ai_prechecks(status, status_reason, model, results))")
       .eq("id", asset.reviewId)
       .single(),
     supabase
       .from("review_checklist_items")
-      .select("id, code, regulation, title, guidance, is_blocker, automation, result, note, completed_by, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
+      .select("id, template_item_id, code, regulation, title, guidance, is_blocker, automation, result, note, completed_by, sort_order, ai_verdict, ai_finding, ai_override, checklist_template_items(checklist_templates(name))")
       .eq("review_id", asset.reviewId)
       .order("sort_order"),
     supabase
@@ -152,9 +155,26 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
 
   if (!review.data) return null;
 
+  /* pitfalls for these checklist items, and which were recorded on them */
+  const itemRows = items.data ?? [];
+  const [{ data: pitfallRows }, { data: sightings }] = await Promise.all([
+    supabase
+      .from("pitfalls")
+      .select("id, template_item_id, title, guidance, status, proposed_by, pitfall_sightings(count)")
+      .in("status", ["pending", "active"])
+      .in("template_item_id", [...new Set(itemRows.map((i) => i.template_item_id))]),
+    supabase.from("pitfall_sightings").select("pitfall_id, checklist_item_id").in("checklist_item_id", itemRows.map((i) => i.id)),
+  ]);
+  const seenOn = new Set((sightings ?? []).map((x) => `${x.pitfall_id}:${x.checklist_item_id}`));
+  const pitfallTitle = new Map((pitfallRows ?? []).map((p) => [p.id, p.title]));
+  const aiPitfall = new Map<string, string>();
+  const precheckResults = review.data.asset_versions?.ai_prechecks?.results;
+  if (Array.isArray(precheckResults))
+    for (const r of precheckResults as { code?: string; pitfall?: string | null }[]) if (r.code && r.pitfall) aiPitfall.set(r.code, r.pitfall);
+
   /* checklist, grouped by regulation in template order */
   const groups = new Map<string, ChecklistGroup>();
-  for (const it of items.data ?? []) {
+  for (const it of itemRows) {
     const g = groups.get(it.regulation) ?? {
       regulation: it.regulation,
       name: it.checklist_template_items?.checklist_templates?.name ?? it.regulation,
@@ -170,7 +190,21 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       result: it.result,
       note: it.note,
       completedBy: it.completed_by,
-      ai: it.ai_verdict ? { verdict: it.ai_verdict, finding: it.ai_finding, override: it.ai_override } : null,
+      ai: it.ai_verdict
+        ? { verdict: it.ai_verdict, finding: it.ai_finding, override: it.ai_override, pitfall: pitfallTitle.get(aiPitfall.get(it.code) ?? "") ?? null }
+        : null,
+      pitfalls: (pitfallRows ?? [])
+        .filter((p) => p.template_item_id === it.template_item_id)
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          guidance: p.guidance,
+          status: p.status as "pending" | "active",
+          seen: p.pitfall_sightings[0]?.count ?? 0,
+          proposedBy: p.proposed_by,
+          onThisItem: seenOn.has(`${p.id}:${it.id}`),
+        }))
+        .sort((a, b) => b.seen - a.seen),
     });
     groups.set(it.regulation, g);
   }

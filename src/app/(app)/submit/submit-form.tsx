@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronUp, FileText, Sparkles, Upload } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, FileText, Lightbulb, Sparkles, Upload } from "lucide-react";
 import { Pill, RiskPill } from "@/components/kit";
 import { useCurrentUser } from "@/components/user-context";
 import { runAiPrecheck, type PrecheckItem } from "@/lib/actions/precheck";
@@ -34,6 +34,8 @@ export type SubmitRefData = {
   templates: Template[];
   /** Set for affiliate partners: their submissions always belong to their affiliate. */
   myAffiliateId: string | null;
+  /** Approved common pitfalls, by checklist item code, most-seen first. */
+  pitfalls: { id: string; code: string; title: string; guidance: string; example: string | null; seen: number }[];
   base: {
     id: string;
     code: string;
@@ -343,6 +345,8 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
           <h1>{base ? `New version of ${base.title}` : "New submission"}</h1>
           {base && <span className="meta">{`${base.code} · will become v${base.version + 1}`}</span>}
         </div>
+
+        <PitfallTips pitfalls={ref.pitfalls} groups={groups} narrowed={!!category && !!dbChannel} />
 
         {base?.toFix && (base.toFix.note || base.toFix.items.length > 0) && (
           <section className="card sub-tofix" aria-label="What to fix">
@@ -792,5 +796,51 @@ function Req() {
     <span className="req" aria-label="required" title="Required">
       *
     </span>
+  );
+}
+
+/** A quiet invitation to read the mistakes reviewers keep catching; expands in place. */
+function PitfallTips({ pitfalls, groups, narrowed }: { pitfalls: SubmitRefData["pitfalls"]; groups: Template[]; narrowed: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (!pitfalls.length) return null;
+  // Once product and channel are picked, only the pitfalls for checklist items that apply.
+  const titles = new Map(groups.flatMap((g) => g.items.map((i) => [i.code, i.title] as const)));
+  const shown = narrowed ? pitfalls.filter((p) => titles.has(p.code)) : pitfalls;
+  const byItem = new Map<string, typeof shown>();
+  for (const p of shown) byItem.set(p.code, [...(byItem.get(p.code) ?? []), p]);
+  return (
+    <section className="sub-pitfalls" aria-label="Common pitfalls">
+      <div className="row">
+        <Lightbulb size={14} className="muted" aria-hidden />
+        <span className="muted small">Reviewers often catch the same few mistakes.</span>
+        <button type="button" className="link small" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide common pitfalls" : `See common pitfalls${shown.length ? ` (${shown.length})` : ""}`}
+          {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+        </button>
+      </div>
+      {open && (
+        <div className="sub-pitfalls-body">
+          {shown.length === 0 ? (
+            <p className="small muted">None for this product and channel yet.</p>
+          ) : (
+            [...byItem].map(([code, list]) => (
+              <div key={code}>
+                <div className="label">
+                  {titles.get(code) ?? code} <span className="mono">{code}</span>
+                </div>
+                <ul>
+                  {list.map((p) => (
+                    <li key={p.id}>
+                      <span className="strong">{p.title}.</span> {p.guidance}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          {!narrowed && <p className="small muted">Pick a product and channel to see only the ones that apply.</p>}
+        </div>
+      )}
+    </section>
   );
 }

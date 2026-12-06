@@ -10,7 +10,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
   const { asset: code } = await searchParams;
   const supabase = await createClient();
   const user = await getSessionUser();
-  const [{ data: products }, { data: affiliates }, { data: kinds }, { data: templates }, { data: profile }, assets] = await Promise.all([
+  const [{ data: products }, { data: affiliates }, { data: kinds }, { data: templates }, { data: profile }, assets, { data: pitfalls }] = await Promise.all([
     supabase.from("products").select("id, name, category").eq("active", true).order("category"),
     supabase.from("affiliates").select("id, name").eq("active", true).order("name"),
     supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
@@ -21,6 +21,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
       .order("sort_order"),
     user ? supabase.from("profiles").select("affiliate_id").eq("id", user.id).single() : Promise.resolve({ data: null }),
     typeof code === "string" ? listAssets() : Promise.resolve([]),
+    supabase.from("pitfalls").select("id, title, guidance, example, checklist_template_items(code), pitfall_sightings(count)").eq("status", "active"),
   ]);
 
   const base = typeof code === "string" ? assets.find((a) => a.id === code.toUpperCase()) : undefined;
@@ -63,6 +64,9 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
       items: (t.checklist_template_items ?? []).filter((i) => i.active).sort((x, y) => x.sort_order - y.sort_order),
     })),
     myAffiliateId: profile?.affiliate_id ?? null,
+    pitfalls: (pitfalls ?? [])
+      .map((p) => ({ id: p.id, code: p.checklist_template_items?.code ?? "", title: p.title, guidance: p.guidance, example: p.example, seen: p.pitfall_sightings[0]?.count ?? 0 }))
+      .sort((a, b) => b.seen - a.seen),
     base: baseRow,
   };
   return <SubmitForm ref_={ref} />;

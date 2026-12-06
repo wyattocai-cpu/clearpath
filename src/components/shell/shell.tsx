@@ -13,6 +13,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Repeat2,
   ShieldCheck,
 } from "lucide-react";
 import { Avatar } from "@/components/kit";
@@ -45,7 +46,7 @@ function submitterNav(lastAsset: string | undefined): NavItem[] {
 }
 
 /** Reviewers and approvers. Workspace reopens the last asset you had open; Permissions is for admins only. */
-function navFor(isAdmin: boolean, lastAsset: string | undefined): NavItem[] {
+function navFor(isAdmin: boolean, pitfalls: boolean, lastAsset: string | undefined): NavItem[] {
   return [
     { href: "/", label: "Queue", icon: <ListChecks size={16} />, match: (p) => p === "/" },
     {
@@ -55,6 +56,7 @@ function navFor(isAdmin: boolean, lastAsset: string | undefined): NavItem[] {
       match: (p) => p.startsWith("/assets") || p.startsWith("/workspace"),
     },
     { href: "/library", label: "Library", icon: <LibraryBig size={16} />, match: (p) => p.startsWith("/library") },
+    ...(pitfalls ? [{ href: "/pitfalls", label: "Pitfalls", icon: <Repeat2 size={16} />, match: (p: string) => p.startsWith("/pitfalls") }] : []),
     ...(isAdmin
       ? [{ href: "/admin/permissions", label: "Permissions", icon: <ShieldCheck size={16} />, match: (p: string) => p.startsWith("/admin") }]
       : []),
@@ -81,7 +83,7 @@ export function Shell({
   const assetNames = Object.fromEntries(assets.map((a) => [a.id, a.name]));
   const submitter = isSubmitterOnly(me.roles);
   const lastAsset = recent.find((id) => id in assetNames);
-  const NAV = submitter ? submitterNav(lastAsset) : navFor(me.can("admin.permissions") === "on", lastAsset);
+  const NAV = submitter ? submitterNav(lastAsset) : navFor(me.can("admin.permissions") === "on", me.can("pitfall.propose") === "on" || me.can("pitfall.approve") === "on", lastAsset);
   const isWorkspace = pathname.startsWith("/assets/");
   const [pref, setPref] = useStored<"collapsed" | "expanded">(
     isWorkspace ? "cp.sidebar.workspace" : "cp.sidebar.default",

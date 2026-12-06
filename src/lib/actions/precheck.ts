@@ -9,6 +9,8 @@ import type { Database, Json } from "@/lib/supabase/database.types";
 
 type DbChannel = Database["public"]["Enums"]["channel"];
 
+const PITFALLS_PER_ITEM = 5;
+
 export type PrecheckItem = PrecheckResult & { title: string; isBlocker: boolean };
 export type PrecheckOutcome =
   | { ok: true; precheckId: string | null; status: "done"; results: PrecheckItem[]; disclosures: { kindId: string; text: string; placement: string }[] }
@@ -40,7 +42,7 @@ export async function runAiPrecheck(input: {
   if (!input.draftPath.startsWith(`drafts/${me}/`)) return { ok: false, error: "That file isn’t yours." };
 
   const admin = createAdminClient();
-  const record = async (row: { status: "done" | "skipped" | "error"; reason?: string; results?: PrecheckResult[] }) => {
+  const record = async (row: { status: "done" | "skipped" | "error"; reason?: string; results?: PrecheckResult[]; pitfallIds?: string[] }) => {
     if (!admin) return null;
     const { data, error } = await admin
       .from("ai_prechecks")
@@ -53,6 +55,7 @@ export async function runAiPrecheck(input: {
         model: row.status === "done" ? PRECHECK_MODEL : null,
         prompt_version: PRECHECK_PROMPT_VERSION,
         results: (row.results ?? []) as unknown as NonNullable<Json>,
+        pitfall_ids: row.pitfallIds ?? [],
         created_by: me,
       })
       .select("id")
@@ -88,19 +91,45 @@ export async function runAiPrecheck(input: {
   const [{ data: templates }, { data: kinds }] = await Promise.all([
     supabase
       .from("checklist_templates")
-      .select("regulation, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(code, title, guidance, is_blocker, active, sort_order)")
+      .select("regulation, applies_products, applies_channels, affiliate_only, sort_order, checklist_template_items(id, code, title, guidance, is_blocker, active, sort_order)")
       .eq("active", true)
       .order("sort_order"),
     supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
   ]);
-  const items: CheckItem[] = (templates ?? []).filter(fits).flatMap((t) =>
+  const templateItems = (templates ?? []).filter(fits).flatMap((t) =>
     (t.checklist_template_items ?? [])
       .filter((i) => i.active)
       .sort((a, b) => a.sort_order - b.sort_order)
-      .map((i) => ({ code: i.code, regulation: t.regulation, title: i.title, guidance: i.guidance, isBlocker: i.is_blocker })),
+      .map((i) => ({ ...i, regulation: t.regulation })),
   );
   const needed = (kinds ?? []).filter(fits);
-  if (!items.length) return notRun("skipped", "No checklist items apply to this asset.");
+  if (!templateItems.length) return notRun("skipped", "No checklist items apply to this asset.");
+
+  // Approved pitfalls for these items, most-seen first, at most a few per item so the prompt stays focused.
+  const { data: pitfallRows } = await admin
+    .from("pitfalls")
+    .select("id, template_item_id, title, guidance, example, pitfall_sightings(count)")
+    .eq("status", "active")
+    .in("template_item_id", templateItems.map((i) => i.id));
+  const refToId = new Map<string, string>();
+  const pitfallsFor = (itemId: string) =>
+    (pitfallRows ?? [])
+      .filter((p) => p.template_item_id === itemId)
+      .sort((a, b) => (b.pitfall_sightings[0]?.count ?? 0) - (a.pitfall_sightings[0]?.count ?? 0))
+      .slice(0, PITFALLS_PER_ITEM)
+      .map((p) => {
+        const ref = `P${refToId.size + 1}`;
+        refToId.set(ref, p.id);
+        return { ref, title: p.title, guidance: p.guidance, example: p.example };
+      });
+  const items: CheckItem[] = templateItems.map((i) => ({
+    code: i.code,
+    regulation: i.regulation,
+    title: i.title,
+    guidance: i.guidance,
+    isBlocker: i.is_blocker,
+    pitfalls: pitfallsFor(i.id),
+  }));
 
   let out: Awaited<ReturnType<typeof runPrecheck>>;
   try {
@@ -124,7 +153,9 @@ export async function runAiPrecheck(input: {
     return notRun("error", "The AI check failed unexpectedly.");
   }
 
-  const precheckId = await record({ status: "done", results: out.results });
+  // Store pitfall ids, not prompt refs.
+  const results = out.results.map((r) => ({ ...r, pitfall: r.pitfall ? (refToId.get(r.pitfall) ?? null) : null }));
+  const precheckId = await record({ status: "done", results, pitfallIds: [...refToId.values()] });
   if (!precheckId) return { ok: true, status: "error", reason: "The AI check ran but couldn’t be saved.", precheckId: null };
   const meta = new Map(items.map((i) => [i.code, i]));
   const kindByName = new Map(needed.map((k) => [k.name.toLowerCase(), k.id]));
@@ -132,7 +163,7 @@ export async function runAiPrecheck(input: {
     ok: true,
     status: "done",
     precheckId,
-    results: out.results.map((r) => ({ ...r, title: meta.get(r.code)!.title, isBlocker: meta.get(r.code)!.isBlocker })),
+    results: results.map((r) => ({ ...r, title: meta.get(r.code)!.title, isBlocker: meta.get(r.code)!.isBlocker })),
     disclosures: out.disclosures.flatMap((d) => {
       const kindId = kindByName.get(d.name.toLowerCase());
       return kindId ? [{ kindId, text: d.text, placement: d.placement }] : [];

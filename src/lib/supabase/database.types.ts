@@ -43,14 +43,14 @@ export type Database = {
                   ]
                 },"ai_prechecks": {
                   Row: {
-                    "asset_id": string | null,"content_hash": string,"created_at": string,"created_by": string,"id": string,"model": string | null,"prompt_version": string | null,"results": NonNullable<Json>,"status": string,"status_reason": string | null,"storage_path": string
+                    "asset_id": string | null,"content_hash": string,"created_at": string,"created_by": string,"id": string,"model": string | null,"pitfall_ids": (string)[],"prompt_version": string | null,"results": NonNullable<Json>,"status": string,"status_reason": string | null,"storage_path": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id"?: string | null,"content_hash": string,"created_at"?: string,"created_by": string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status": string,"status_reason"?: string | null,"storage_path": string
+                    "asset_id"?: string | null,"content_hash": string,"created_at"?: string,"created_by": string,"id"?: string,"model"?: string | null,"pitfall_ids"?: (string)[],"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status": string,"status_reason"?: string | null,"storage_path": string
                   }
                   Update: {
-                    "asset_id"?: string | null,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"model"?: string | null,"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status"?: string,"status_reason"?: string | null,"storage_path"?: string
+                    "asset_id"?: string | null,"content_hash"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"model"?: string | null,"pitfall_ids"?: (string)[],"prompt_version"?: string | null,"results"?: NonNullable<Json>,"status"?: string,"status_reason"?: string | null,"storage_path"?: string
                   }
                   Relationships: [
                     {
@@ -386,6 +386,76 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"pitfall_sightings": {
+                  Row: {
+                    "checklist_item_id": string,"pitfall_id": string,"seen_at": string,"seen_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checklist_item_id": string,"pitfall_id": string,"seen_at"?: string,"seen_by"?: string
+                  }
+                  Update: {
+                    "checklist_item_id"?: string,"pitfall_id"?: string,"seen_at"?: string,"seen_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pitfall_sightings_checklist_item_id_fkey"
+      columns: ["checklist_item_id"]
+isOneToOne: false
+      referencedRelation: "review_checklist_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pitfall_sightings_pitfall_id_fkey"
+      columns: ["pitfall_id"]
+isOneToOne: false
+      referencedRelation: "pitfalls"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pitfall_sightings_seen_by_fkey"
+      columns: ["seen_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pitfalls": {
+                  Row: {
+                    "decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"example": string | null,"guidance": string,"id": string,"proposed_at": string,"proposed_by": string,"source_item_id": string | null,"status": Database["public"]['Enums']["pitfall_status"],"template_item_id": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"example"?: string | null,"guidance": string,"id"?: string,"proposed_at"?: string,"proposed_by"?: string,"source_item_id"?: string | null,"status"?: Database["public"]['Enums']["pitfall_status"],"template_item_id": string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"example"?: string | null,"guidance"?: string,"id"?: string,"proposed_at"?: string,"proposed_by"?: string,"source_item_id"?: string | null,"status"?: Database["public"]['Enums']["pitfall_status"],"template_item_id"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pitfalls_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pitfalls_proposed_by_fkey"
+      columns: ["proposed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pitfalls_source_item_id_fkey"
+      columns: ["source_item_id"]
+isOneToOne: false
+      referencedRelation: "review_checklist_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pitfalls_template_item_id_fkey"
+      columns: ["template_item_id"]
+isOneToOne: false
+      referencedRelation: "checklist_template_items"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"products": {
                   Row: {
@@ -742,7 +812,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
+            "ai_verdict": "ok"|"flagged"|"unsure","app_role": "submitter"|"affiliate"|"reviewer"|"legal"|"principal"|"brand"|"admin","change_type": "new"|"material"|"minor"|"renewal","channel": "email"|"display"|"social"|"web"|"sms"|"affiliate_page"|"direct_mail"|"video","check_automation": "manual"|"auto"|"assisted","check_result": "pending"|"pass"|"fail"|"na","notification_kind": "promo_expiring"|"mention"|"assignment"|"escalation"|"changes_requested"|"nudge","perm_scope": "none"|"own"|"allowed","pitfall_status": "pending"|"active"|"rejected"|"retired","product_category": "credit_card"|"personal_loan"|"mortgage_prequal","risk_tier": "high"|"standard"|"low","workflow_stage": "submitted"|"triage"|"checklist_review"|"revisions"|"escalation"|"principal_signoff"|"locked"|"published"|"expired"|"withdrawn"|"superseded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -862,7 +932,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
+            "ai_verdict": ["ok", "flagged", "unsure"],"app_role": ["submitter", "affiliate", "reviewer", "legal", "principal", "brand", "admin"],"change_type": ["new", "material", "minor", "renewal"],"channel": ["email", "display", "social", "web", "sms", "affiliate_page", "direct_mail", "video"],"check_automation": ["manual", "auto", "assisted"],"check_result": ["pending", "pass", "fail", "na"],"notification_kind": ["promo_expiring", "mention", "assignment", "escalation", "changes_requested", "nudge"],"perm_scope": ["none", "own", "allowed"],"pitfall_status": ["pending", "active", "rejected", "retired"],"product_category": ["credit_card", "personal_loan", "mortgage_prequal"],"risk_tier": ["high", "standard", "low"],"workflow_stage": ["submitted", "triage", "checklist_review", "revisions", "escalation", "principal_signoff", "locked", "published", "expired", "withdrawn", "superseded"]
           }
         }
 } as const
