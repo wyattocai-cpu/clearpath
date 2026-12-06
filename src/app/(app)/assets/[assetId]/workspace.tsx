@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { AlertTriangle, Download, Info, Lock, Minus, Plus, Upload } from "lucide-react";
+import { AlertTriangle, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Upload } from "lucide-react";
 import { Avatar, Badge, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
-import { type ActionResult, type Move, addComment, brandApprove, moveReview, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
+import { type ActionResult, type Move, addComment, brandApprove, moveReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
 import { type CheckResult, type Risk, type Stage, STAGES, riskTone, roleName } from "@/lib/mock-data";
 
@@ -15,13 +15,15 @@ const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
 const RISKS: Risk[] = ["High", "Standard", "Low"];
 
 export function Workspace({ detail }: { detail: AssetDetail }) {
-  const { asset, review, checklist, comments, versions, disclosures, audit } = detail;
+  const { asset, review, checklist, comments, versions, disclosures, audit, everVisited } = detail;
   const me = useCurrentUser();
   const dir = useDirectory();
   const [pending, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("checklist");
   const [version, setVersion] = useState(asset.version);
-  const [compare, setCompare] = useState(false);
+  /** Version shown beside the selected one; null = single view. */
+  const [compareWith, setCompareWith] = useState<number | null>(null);
+  const compare = compareWith !== null && compareWith !== version;
   const [zoom, setZoom] = useState(100);
   const [activePin, setActivePin] = useState<number | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
@@ -46,6 +48,16 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const reviewing = ["checklist", "principal", "escalation"].includes(stage);
   const canCheck = !closed && !viewingOld && reviewing && allowed("checklist.complete") && review.submittedBy !== me.id;
   const canTriage = !closed && me.can("review.triage") !== "off";
+  const canRestore = isOwner && me.can("asset.submit") !== "off" && stage !== "withdrawn";
+  const versionId = (n: number) => versions.find((v) => v.version === n)?.id;
+  const restore = (n: number) => {
+    const id = versionId(n);
+    if (!id || !window.confirm(`Restore v${n}? It is submitted again as v${asset.version + 1} and goes back through review.`)) return;
+    run(() => restoreVersion(id), `v${n} restored as v${asset.version + 1}. It starts a new review.`);
+    setVersion(asset.version + 1);
+  };
+  /** Revisions and Escalation only appear on the stage bar if this asset ever went through them. */
+  const shownStages = STAGES.filter((s) => (s.key !== "revisions" && s.key !== "escalation") || s.key === stage || everVisited.includes(s.key));
 
   const flash = (text: string, error = false) => {
     setToast({ text, error });
@@ -229,13 +241,21 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
             <button type="button" className="link" onClick={() => setVersion(asset.version)}>
               Back to v{asset.version}
             </button>
+            {canRestore && (
+              <>
+                {" · "}
+                <button type="button" className="link" onClick={() => restore(version)}>
+                  Restore this version
+                </button>
+              </>
+            )}
           </span>
         </div>
       )}
 
       {/* 2. Stage bar */}
       <ol className="stages card" aria-label="Workflow stage">
-        {STAGES.map((s) => {
+        {shownStages.map((s) => {
           const cur = STAGE_ORDER.indexOf(stage === "expired" ? "published" : stage === "withdrawn" ? "submitted" : stage);
           const idx = STAGE_ORDER.indexOf(s.key);
           const skipped = asset.skipped?.includes(s.key) && idx < cur;
@@ -260,13 +280,29 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
               ))}
             </select>
             <div className="segmented" role="group" aria-label="Compare">
-              <button type="button" aria-pressed={!compare} onClick={() => setCompare(false)}>
+              <button type="button" aria-pressed={!compare} onClick={() => setCompareWith(null)}>
                 Single
               </button>
-              <button type="button" aria-pressed={compare} onClick={() => setCompare(true)} disabled={version < 2}>
-                Compare v{Math.max(1, version - 1)}
+              <button
+                type="button"
+                aria-pressed={compare}
+                disabled={versions.length < 2}
+                onClick={() => setCompareWith(versions.find((v) => v.version < version)?.version ?? versions.find((v) => v.version !== version)!.version)}
+              >
+                Compare
               </button>
             </div>
+            {compare && (
+              <select className="select" style={{ width: 150 }} value={compareWith!} onChange={(e) => setCompareWith(Number(e.target.value))} aria-label="Compare with version">
+                {versions
+                  .filter((v) => v.version !== version)
+                  .map((v) => (
+                    <option key={v.version} value={v.version}>
+                      with v{v.version} · {v.date}
+                    </option>
+                  ))}
+              </select>
+            )}
             <div className="ws-zoom">
               <button type="button" className="icon-btn" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(50, z - 10))}>
                 <Minus size={13} />
@@ -284,7 +320,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </div>
           <div className="ws-canvas">
             <div className={`ws-creatives ${compare ? "compare" : ""}`} style={{ zoom: zoom / 100 }}>
-              {compare && <Creative detail={detail} version={version - 1} label={`v${version - 1}`} pins={[]} />}
+              {compare && <Creative detail={detail} version={compareWith!} label={`v${compareWith}`} pins={[]} />}
               <Creative
                 detail={detail}
                 version={version}
@@ -380,23 +416,40 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
               />
             )}
             {tab === "history" && (
-              <ul className="events">
+              <ul className="events ws-history">
                 {versions.map((v) => (
-                  <li key={v.version}>
+                  <li key={v.version} className={v.version === version ? "viewing" : undefined}>
                     <time>{v.date}</time>
                     <div>
                       <div className="row">
-                        <Badge>v{v.version}</Badge>
+                        <button type="button" className="link strong" onClick={() => setVersion(v.version)} title={`Check out v${v.version}`}>
+                          v{v.version}
+                        </button>
                         <Pill tone={v.tone}>{v.outcome}</Pill>
+                        {v.version === asset.version && <Badge>Current</Badge>}
+                        {v.version === version && v.version !== asset.version && <Badge>Viewing</Badge>}
                       </div>
                       <div style={{ marginTop: 4 }}>
                         <span className="actor">{dir.get(v.byId)?.name ?? "—"}</span> <span className="role">· {v.summary}</span>
                       </div>
-                      {v.version !== version && (
-                        <button type="button" className="link small" onClick={() => setVersion(v.version)}>
-                          View this version
-                        </button>
-                      )}
+                      <div className="small muted mono">{v.fileName}</div>
+                      <div className="ws-history-actions">
+                        {v.version !== version && (
+                          <button type="button" className="btn sm" onClick={() => setVersion(v.version)}>
+                            <Eye size={12} /> Check out this version
+                          </button>
+                        )}
+                        {v.version !== version && (
+                          <button type="button" className="btn sm" onClick={() => setCompareWith(v.version)}>
+                            Compare with v{version}
+                          </button>
+                        )}
+                        {canRestore && v.version !== asset.version && (
+                          <button type="button" className="btn sm" onClick={() => restore(v.version)} disabled={pending}>
+                            <RotateCcw size={12} /> Restore this version
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 ))}
@@ -715,8 +768,8 @@ function Creative({
   activePin?: number | null;
   onPin?: (p: number) => void;
 }) {
-  const { asset, disclosures } = detail;
-  const old = version < asset.version;
+  const { asset } = detail;
+  const disclosures = detail.disclosuresByVersion[version] ?? detail.disclosures;
   return (
     <div className="creative-wrap">
       {label && <div className="label" style={{ marginBottom: 6 }}>{label}</div>}
@@ -746,8 +799,8 @@ function Creative({
         </div>
         <div className="cr-foot">
           {disclosures.map((d) => (
-            <p key={d.kind} className={!d.present && !old ? "cr-missing" : undefined}>
-              {d.present || old ? d.text : `[Missing: ${d.kind}]`}
+            <p key={d.kind} className={!d.present ? "cr-missing" : undefined}>
+              {d.present ? d.text : `[Missing: ${d.kind}]`}
             </p>
           ))}
           <p>Clearpath Financial · 100 Market St, San Francisco, CA 94105 · Unsubscribe</p>

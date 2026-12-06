@@ -186,3 +186,48 @@ export async function brandApprove(reviewId: string): Promise<ActionResult> {
   if (!count) return fail("You can’t give brand approval on this review.");
   return done();
 }
+
+/* ---------------- Versions ---------------- */
+
+/**
+ * Restore an earlier version by submitting it again as a new version (versions are immutable,
+ * so history is kept). The new version gets a fresh review and checklist.
+ */
+export async function restoreVersion(versionId: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: me } = await supabase.auth.getClaims();
+  if (!me?.claims?.sub) return fail("Your session has expired. Sign in again.");
+
+  const { data: v } = await supabase
+    .from("asset_versions")
+    .select("asset_id, version, storage_path, file_name, mime_type, file_size, content_hash, version_disclosures(kind_id, text, placement)")
+    .eq("id", versionId)
+    .single();
+  if (!v) return fail("That version isn’t available to you.");
+
+  const { data: created, error } = await supabase
+    .from("asset_versions")
+    .insert({
+      asset_id: v.asset_id,
+      version: 0, // numbered by the database
+      storage_path: v.storage_path,
+      file_name: v.file_name,
+      mime_type: v.mime_type,
+      file_size: v.file_size,
+      content_hash: v.content_hash,
+      change_type: "material",
+      change_summary: `Restored from v${v.version}`,
+      submitted_by: me.claims.sub,
+    })
+    .select("id, version")
+    .single();
+  if (error) return fail(error.code === "42501" ? "Only the asset’s submitter can restore a version." : error.message);
+
+  if (v.version_disclosures?.length) {
+    const { error: dErr } = await supabase
+      .from("version_disclosures")
+      .insert(v.version_disclosures.map((d) => ({ ...d, version_id: created.id })));
+    if (dErr) return fail(`Restored as v${created.version}, but its disclosures weren’t copied: ${dErr.message}`);
+  }
+  return done();
+}

@@ -39,6 +39,8 @@ export type VersionItem = {
   summary: string;
   outcome: string;
   tone: PillTone;
+  fileName: string;
+  restoredFrom: number | null;
 };
 
 export type DisclosureItem = { kind: string; text: string; placement: string; present: boolean };
@@ -58,7 +60,12 @@ export type AssetDetail = {
   checklist: ChecklistGroup[];
   comments: CommentItem[];
   versions: VersionItem[];
+  /** Required disclosures as provided in the current version. */
   disclosures: DisclosureItem[];
+  /** The same, for every version (keyed by version number). */
+  disclosuresByVersion: Record<number, DisclosureItem[]>;
+  /** Every stage any review of this asset has been through (to hide Revisions / Escalation when never used). */
+  everVisited: Stage[];
   /** null when the user may not read the audit trail. */
   audit: AuditItem[] | null;
 };
@@ -88,7 +95,7 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
   const supabase = await createClient();
   const now = new Date();
 
-  const [review, items, comments, versions, kinds, discs, audit] = await Promise.all([
+  const [review, items, comments, versions, kinds, allReviews, audit] = await Promise.all([
     supabase
       .from("reviews")
       .select("id, escalation_reason, final_signoff_by, final_signoff_at, brand_approved_by, asset_versions(submitted_by)")
@@ -106,11 +113,11 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       .order("created_at"),
     supabase
       .from("asset_versions")
-      .select("id, version, created_at, submitted_by, change_summary, reviews(stage)")
+      .select("id, version, created_at, submitted_by, change_summary, file_name, reviews(stage), version_disclosures(kind_id, text, placement)")
       .eq("asset_id", asset.dbId)
       .order("version", { ascending: false }),
     supabase.from("disclosure_kinds").select("id, name, default_text, applies_products, applies_channels, affiliate_only").order("sort_order"),
-    supabase.from("version_disclosures").select("kind_id, text, placement").eq("version_id", asset.versionId!),
+    supabase.from("reviews").select("stage, visited_stages").eq("asset_id", asset.dbId),
     canReadAudit
       ? supabase
           .from("audit_events")
@@ -186,6 +193,8 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
       summary: v.change_summary,
       outcome: superseded ? "Replaced by a newer version" : raw === "revisions" ? "Changes requested" : stageLabel(st),
       tone: superseded ? "plain" : raw === "revisions" ? "warn" : stageTone(st),
+      fileName: v.file_name,
+      restoredFrom: Number(v.change_summary.match(/^Restored from v(\d+)/)?.[1]) || null,
     };
   });
 
@@ -193,15 +202,16 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
   const cat: DbCategory = PRODUCT_TO_DB[asset.product];
   const ch: DbChannel = CHANNEL_TO_DB[asset.channel];
   const isAffiliate = !!asset.affiliate || asset.channel === "Affiliate page";
-  const present = new Map((discs.data ?? []).map((d) => [d.kind_id, d]));
-  const disclosures: DisclosureItem[] = (kinds.data ?? [])
-    .filter(
-      (k) =>
-        (!k.applies_products || k.applies_products.includes(cat)) &&
-        (!k.applies_channels || k.applies_channels.includes(ch)) &&
-        (!k.affiliate_only || isAffiliate),
-    )
-    .map((k) => {
+  const required = (kinds.data ?? []).filter(
+    (k) =>
+      (!k.applies_products || k.applies_products.includes(cat)) &&
+      (!k.applies_channels || k.applies_channels.includes(ch)) &&
+      (!k.affiliate_only || isAffiliate),
+  );
+  const disclosuresByVersion: Record<number, DisclosureItem[]> = {};
+  for (const v of versions.data ?? []) {
+    const present = new Map((v.version_disclosures ?? []).map((d) => [d.kind_id, d]));
+    disclosuresByVersion[v.version] = required.map((k) => {
       const d = present.get(k.id);
       return {
         kind: k.name,
@@ -210,6 +220,12 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
         present: !!d,
       };
     });
+  }
+  const disclosures = disclosuresByVersion[asset.version] ?? [];
+
+  const everVisited = [
+    ...new Set((allReviews.data ?? []).flatMap((r) => [...(r.visited_stages ?? []), r.stage]).map((st) => STAGE_FROM_DB[st as DbStage])),
+  ];
 
   const rv = review.data;
   return {
@@ -226,6 +242,8 @@ export async function getAssetDetail(code: string, canReadAudit: boolean): Promi
     comments: top,
     versions: versionItems,
     disclosures,
+    disclosuresByVersion,
+    everVisited,
     audit:
       audit.data?.map((e) => ({
         id: e.id,
