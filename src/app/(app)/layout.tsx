@@ -21,7 +21,7 @@ async function AuthedShell({ children }: { children: React.ReactNode }) {
   const needsMyReview = assets.filter((a) => a.assigneeId === user.id && ["triage", "checklist", "principal", "escalation"].includes(a.stage)).length;
   return (
     <UserProvider user={user} users={users}>
-      <Shell queueCount={needsMyReview} notifications={notifications} assetNames={Object.fromEntries(assets.map((a) => [a.id, a.name]))}>
+      <Shell queueCount={needsMyReview} notifications={notifications} assets={assets.map((a) => ({ id: a.id, name: a.name, stage: a.stage, product: a.product, channel: a.channel }))}>
         {children}
       </Shell>
     </UserProvider>

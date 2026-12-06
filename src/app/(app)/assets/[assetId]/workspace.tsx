@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Upload } from "lucide-react";
 import { Avatar, Badge, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
+import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
 import { type CheckResult, type Risk, type Stage, STAGES, riskTone, roleName } from "@/lib/mock-data";
@@ -28,6 +29,12 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const [activePin, setActivePin] = useState<number | null>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const [escalating, setEscalating] = useState(false);
+  const [, rememberAsset] = useRecentAssets();
+  // Remember this asset so the Workspace nav item reopens it.
+  useEffect(() => {
+    rememberAsset(asset.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asset.id]);
 
   const stage = asset.stage;
   const items = checklist.flatMap((g) => g.items);

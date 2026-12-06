@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
+  FolderOpen,
   LibraryBig,
   ListChecks,
   LogOut,
@@ -16,6 +17,7 @@ import {
 import { Avatar } from "@/components/kit";
 import { FilterInput } from "@/components/filter-input";
 import { useCurrentUser } from "@/components/user-context";
+import { type AssetIndexItem, OpenAssetDialog, requestOpenAsset, useRecentAssets } from "@/components/shell/open-asset";
 import { signOut } from "@/lib/auth/actions";
 import { APP_NAME } from "@/lib/current-user";
 import { markNotificationsRead } from "@/lib/actions/notifications";
@@ -25,27 +27,40 @@ import { useStored } from "@/lib/use-stored";
 
 type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
 
-const NAV: NavItem[] = [
-  { href: "/", label: "Queue", icon: <ListChecks size={16} />, match: (p) => p === "/" || p.startsWith("/assets") },
-  { href: "/submit", label: "New submission", icon: <Plus size={16} />, match: (p) => p === "/submit" },
-  { href: "/library", label: "Library", icon: <LibraryBig size={16} />, match: (p) => p.startsWith("/library") },
-  // Spec: admin only. Shown to every role during the wireframe pass so all pages are reachable.
-  { href: "/admin/permissions", label: "Permissions", icon: <ShieldCheck size={16} />, match: (p) => p.startsWith("/admin") },
-];
+/** Sidebar items. Workspace reopens the last asset you had open; Permissions is for admins only. */
+function navFor(isAdmin: boolean, lastAsset: string | undefined): NavItem[] {
+  return [
+    { href: "/", label: "Queue", icon: <ListChecks size={16} />, match: (p) => p === "/" },
+    {
+      href: lastAsset ? `/assets/${lastAsset}` : "/workspace",
+      label: "Workspace",
+      icon: <FolderOpen size={16} />,
+      match: (p) => p.startsWith("/assets") || p.startsWith("/workspace"),
+    },
+    { href: "/submit", label: "New submission", icon: <Plus size={16} />, match: (p) => p === "/submit" },
+    { href: "/library", label: "Library", icon: <LibraryBig size={16} />, match: (p) => p.startsWith("/library") },
+    ...(isAdmin
+      ? [{ href: "/admin/permissions", label: "Permissions", icon: <ShieldCheck size={16} />, match: (p: string) => p.startsWith("/admin") }]
+      : []),
+  ];
+}
 
 export function Shell({
   children,
   queueCount,
   notifications = [],
-  assetNames = {},
+  assets = [],
 }: {
   children: ReactNode;
   queueCount?: number;
   notifications?: NotificationItem[];
-  assetNames?: Record<string, string>;
+  assets?: AssetIndexItem[];
 }) {
   const me = useCurrentUser();
   const pathname = usePathname();
+  const [recent] = useRecentAssets();
+  const assetNames = Object.fromEntries(assets.map((a) => [a.id, a.name]));
+  const NAV = navFor(me.can("admin.permissions") === "on", recent.find((id) => id in assetNames));
   const isWorkspace = pathname.startsWith("/assets/");
   const [pref, setPref] = useStored<"collapsed" | "expanded">(
     isWorkspace ? "cp.sidebar.workspace" : "cp.sidebar.default",
@@ -63,7 +78,7 @@ export function Shell({
         <nav className="sidebar-nav">
           {NAV.map((item) => (
             <Link
-              key={item.href}
+              key={item.label}
               href={item.href}
               className="nav-link"
               aria-current={item.match(pathname) ? "page" : undefined}
@@ -109,6 +124,7 @@ export function Shell({
       </header>
 
       <main className="shell-main">{children}</main>
+      <OpenAssetDialog assets={assets} />
     </div>
   );
 }
@@ -118,9 +134,12 @@ function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: R
     const id = pathname.split("/")[2];
     return (
       <nav className="topbar-title" aria-label="Breadcrumb">
-        <Link href="/" className="link">Queue</Link>
+        <Link href="/workspace" className="link">Workspace</Link>
         <span className="muted">/</span>
         <span>{assetNames[id] ?? id}</span>
+        <button type="button" className="btn sm ghost" onClick={requestOpenAsset} title="Open another asset (⌘K)">
+          <FolderOpen size={13} /> Open…
+        </button>
       </nav>
     );
   }
@@ -133,7 +152,7 @@ function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: R
       </nav>
     );
   }
-  const title = pathname === "/profile" ? "Profile" : pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
+  const title = pathname === "/workspace" ? "Workspace" : pathname === "/profile" ? "Profile" : pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
   return <div className="topbar-title">{title}</div>;
 }
 

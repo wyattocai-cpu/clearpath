@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
 import { ROLE_KEY, SCOPE_STATE } from "@/lib/auth/session";
 import { listUsers } from "@/lib/data/queries";
@@ -16,6 +17,9 @@ export default async function PermissionsPage() {
     supabase.from("role_permissions").select("role, permission_key, scope, updated_at, updated_by"),
     supabase.from("fixed_permission_rules").select("role, permission_key, reason"),
   ]);
+
+  // Only admins manage permissions; everyone else sees their own on the Profile page.
+  if (user?.perms["admin.permissions"] !== "on") redirect("/profile");
 
   const matrix: Matrix = Object.fromEntries(
     PERMISSIONS.map((p) => [p.key, Object.fromEntries(ROLES.map((r) => [r.key, "off" as PermState])) as Record<RoleKey, PermState>]),
