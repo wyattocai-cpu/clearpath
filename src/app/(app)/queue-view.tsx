@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
 import { Avatar, Badge, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
@@ -65,7 +65,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
   const [risk, setRisk] = useState<Risk | null>(null);
   const [sort, setSort] = useState<"due" | "age" | "name">("due");
   const [hidden, setHidden] = useState<Col[]>([]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(useSearchParams().get("q") ?? "");
   const qctx = useQueryContext();
   const parsed = useMemo(() => parseQuery(query), [query]);
 

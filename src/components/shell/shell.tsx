@@ -87,11 +87,13 @@ export function Shell({
           <span className="hide-collapsed">Collapse</span>
         </button>
         <div className="sidebar-user">
-          <Avatar name={me.name} lg />
-          <div className="hide-collapsed" style={{ minWidth: 0, flex: 1 }}>
-            <div className="strong">{me.name}</div>
-            <div className="role">{roleName(me.role)}</div>
-          </div>
+          <Link href="/profile" className="sidebar-profile" title="Your profile" aria-current={pathname === "/profile" ? "page" : undefined}>
+            <Avatar name={me.name} lg />
+            <div className="hide-collapsed" style={{ minWidth: 0, flex: 1 }}>
+              <div className="strong">{me.name}</div>
+              <div className="role">{roleName(me.role)}</div>
+            </div>
+          </Link>
           <form action={signOut} className="hide-collapsed">
             <button type="submit" className="sidebar-toggle" aria-label="Sign out" title="Sign out" style={{ padding: "0 6px" }}>
               <LogOut size={14} />
@@ -131,7 +133,7 @@ function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: R
       </nav>
     );
   }
-  const title = pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
+  const title = pathname === "/profile" ? "Profile" : pathname === "/submit" ? "New submission" : pathname.startsWith("/library") ? "Library" : "Queue";
   return <div className="topbar-title">{title}</div>;
 }
 
