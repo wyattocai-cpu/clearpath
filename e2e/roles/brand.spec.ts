@@ -42,3 +42,9 @@ test("on an approved asset: cannot publish or pull", async ({ page }) => {
   await openAsset(page, code);
   await expectActions(page, []);
 });
+
+test("cannot see audit trails (no audit permission)", async ({ page }) => {
+  const code = await findAsset(page, "stage:checklist");
+  await openAsset(page, code);
+  await expect(page.getByRole("tab", { name: /Audit trail/ })).toHaveCount(0);
+});

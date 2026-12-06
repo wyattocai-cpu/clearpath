@@ -104,9 +104,13 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     const s = me.can(perm);
     return s === "on" || (s === "own" && (isAssignee || isOwner));
   };
+  /** Separation of duties: nobody reviews, triages or approves their own submission (the database enforces it too). */
+  const ownWork = isOwner || review.submittedBy === me.id;
+  /** Review decisions: the permission, and not your own work. */
+  const mayReview = (perm: string) => !ownWork && allowed(perm);
   const reviewing = ["checklist", "principal", "escalation"].includes(stage);
-  const canCheck = !closed && !viewingOld && reviewing && allowed("checklist.complete") && review.submittedBy !== me.id;
-  const canTriage = !closed && me.can("review.triage") !== "off";
+  const canCheck = !closed && !viewingOld && reviewing && mayReview("checklist.complete");
+  const canTriage = !closed && !ownWork && me.can("review.triage") !== "off";
   const canRestore = isOwner && me.can("asset.submit") !== "off" && stage !== "withdrawn";
   const versionId = (n: number) => versions.find((v) => v.version === n)?.id;
   const canAnnotate = allowed("comment.create") && !viewingOld;
@@ -186,23 +190,23 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </span>,
         );
     }
-    if (stage === "escalation" && allowed("review.resolve_escalation"))
+    if (stage === "escalation" && mayReview("review.resolve_escalation"))
       actions.push(
         <button key="r" type="button" className="btn primary" onClick={() => move("resolve_escalation", "Escalation resolved. Sent back to the reviewer.")}>
           Resolve escalation
         </button>,
       );
-    if (reviewing && stage !== "escalation" && allowed("review.escalate"))
+    if (reviewing && stage !== "escalation" && mayReview("review.escalate"))
       actions.push(<button key="e" type="button" className="btn" onClick={() => setAsking("escalate")}>Escalate</button>);
-    if (reviewing && allowed("review.request_changes"))
+    if (reviewing && mayReview("review.request_changes"))
       actions.push(
         <button key="c" type="button" className="btn" onClick={() => setAsking("request_changes")}>
           Request changes
         </button>,
       );
-    if ((stage === "checklist" || stage === "principal") && allowed("review.approve_brand") && !review.brandApprovedBy)
+    if ((stage === "checklist" || stage === "principal") && mayReview("review.approve_brand") && !review.brandApprovedBy)
       actions.push(<button key="b" type="button" className="btn" onClick={() => run(() => brandApprove(review.id), "Brand approval recorded.")}>Brand approve</button>);
-    if (stage === "checklist" && allowed("checklist.complete"))
+    if (stage === "checklist" && mayReview("checklist.complete"))
       actions.push(
         <span key="a" title={blockedReason}>
           <button type="button" className="btn primary" disabled={!!blockedReason} onClick={() => move("approve", "Approved. Sent to principal sign-off.")}>
@@ -210,7 +214,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </button>
         </span>,
       );
-    if (stage === "principal" && allowed("review.approve_final"))
+    if (stage === "principal" && mayReview("review.approve_final"))
       actions.push(
         <span key="f" title={blockedReason}>
           <button type="button" className="btn primary" disabled={!!blockedReason} onClick={() => setConfirmingSignoff(true)} data-tip="Locks this version. You’ll be asked to confirm.">
@@ -224,6 +228,13 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
       actions.push(<button key="x" type="button" className="btn danger" onClick={() => move("pull", "Asset pulled from market.")}>Pull asset</button>);
     if (!closed && isOwner && me.can("asset.withdraw") !== "off")
       actions.push(<button key="w" type="button" className="btn ghost" onClick={() => move("withdraw", "Submission withdrawn.")}>Withdraw</button>);
+    // Someone with review permissions looking at their own submission: say why the review actions are missing.
+    if (ownWork && !isSubmitterOnly(me.roles) && !closed && (me.can("review.triage") !== "off" || me.can("checklist.complete") !== "off"))
+      actions.push(
+        <span key="own" className="small muted" data-tip="Separation of duties: someone else reviews, triages and approves it.">
+          You submitted this
+        </span>,
+      );
     if (stage === "revisions" && allowed("asset.submit") && !isOwnerView)
       actions.push(
         <Link key="u" href={`/submit?asset=${asset.id}`} className="btn primary">
@@ -496,7 +507,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                 ["audit", "Audit trail", "", ScrollText],
               ] as [Tab, string, string, typeof ListChecks][]
             )
-              .filter(([k]) => !(isOwnerView && k === "audit"))
+              .filter(([k]) => !(audit === null && k === "audit"))
               .map(([k, label, n, Icon]) => (
                 <button
                   key={k}

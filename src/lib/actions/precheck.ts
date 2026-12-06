@@ -40,6 +40,9 @@ export async function runAiPrecheck(input: {
   const me = claims?.claims?.sub;
   if (!me) return { ok: false, error: "Your session has expired. Sign in again." };
   if (!input.draftPath.startsWith(`drafts/${me}/`)) return { ok: false, error: "That file isn’t yours." };
+  // The check runs with the server's key, so confirm the caller may submit at all.
+  const { data: scope } = await supabase.rpc("my_scope", { perm: "asset.submit" });
+  if (!scope || scope === "none") return { ok: false, error: "Your role can’t submit assets." };
 
   const admin = createAdminClient();
   const record = async (row: { status: "done" | "skipped" | "error"; reason?: string; results?: PrecheckResult[]; pitfallIds?: string[] }) => {

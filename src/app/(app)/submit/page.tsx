@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getSessionUser } from "@/lib/auth/session";
 import { listAssets } from "@/lib/data/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -8,8 +9,22 @@ export const metadata: Metadata = { title: "New submission · Clearpath" };
 
 export default async function SubmitPage({ searchParams }: PageProps<"/submit">) {
   const { asset: code } = await searchParams;
-  const supabase = await createClient();
   const user = await getSessionUser();
+  // Only people who can submit see the form (the database refuses the rest anyway).
+  if ((user?.perms["asset.submit"] ?? "off") === "off")
+    return (
+      <div style={{ maxWidth: 560 }}>
+        <h1>New submission</h1>
+        <p className="muted" style={{ marginTop: 8 }}>
+          Your role can’t submit assets. Submitters and affiliate partners send assets in for review; reviewers can’t submit
+          work they might review.
+        </p>
+        <p style={{ marginTop: 16 }}>
+          <Link href="/" className="btn">Back to the queue</Link>
+        </p>
+      </div>
+    );
+  const supabase = await createClient();
   const [{ data: products }, { data: affiliates }, { data: kinds }, { data: templates }, { data: profile }, assets, { data: pitfalls }] = await Promise.all([
     supabase.from("products").select("id, name, category").eq("active", true).order("category"),
     supabase.from("affiliates").select("id, name").eq("active", true).order("name"),

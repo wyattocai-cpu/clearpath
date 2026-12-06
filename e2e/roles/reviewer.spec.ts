@@ -61,3 +61,12 @@ test("cannot publish or pull an approved asset", async ({ page }) => {
 test("unknown asset codes show not found", async ({ page }) => {
   await expectAssetHidden(page, "AST-0000");
 });
+
+test("cannot submit assets: no New submission button, and the form is closed", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Queue", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "New submission" })).toHaveCount(0);
+  await page.goto("/submit");
+  await expect(page.getByText("Your role can’t submit assets.")).toBeVisible();
+  await expect(page.locator("input[type=file]")).toHaveCount(0);
+});

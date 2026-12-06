@@ -133,11 +133,13 @@ export function QueueView({ assets }: { assets: Asset[] }) {
     <div className={`queue ${view === "board" ? "queue-board-mode" : ""}`}>
       <div className="page-head">
         <h1>Queue</h1>
-        <div className="actions">
-          <Link href="/submit" className="btn primary">
-            <Plus size={14} /> New submission
-          </Link>
-        </div>
+        {currentUser.can("asset.submit") !== "off" && (
+          <div className="actions">
+            <Link href="/submit" className="btn primary">
+              <Plus size={14} /> New submission
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Saved filters as one row of tabs (counts inline; details on hover). */}

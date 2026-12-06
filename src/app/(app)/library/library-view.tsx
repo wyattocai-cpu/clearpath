@@ -290,9 +290,11 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
           <button type="button" role="tab" className="tab" aria-selected={tab === "versions"} onClick={() => setTab("versions")}>
             Versions <span className="n">{asset.version}</span>
           </button>
-          <button type="button" role="tab" className="tab" aria-selected={tab === "audit"} onClick={() => setTab("audit")}>
-            Audit trail
-          </button>
+          {currentUser.can("audit.export") !== "off" && (
+            <button type="button" role="tab" className="tab" aria-selected={tab === "audit"} onClick={() => setTab("audit")}>
+              Audit trail
+            </button>
+          )}
         </div>
         <div className="drawer-body">
           {tab === "details" && (

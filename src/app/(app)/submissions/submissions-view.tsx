@@ -6,7 +6,7 @@ import { useMemo, useState, useTransition } from "react";
 import { BellRing, Plus, Upload } from "lucide-react";
 import { Badge, DueTag, NudgeMark, StagePill } from "@/components/kit";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
-import { useDirectory } from "@/components/user-context";
+import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { nudgeReview } from "@/lib/actions/review";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
 import { type Asset, formatAge, isStuck } from "@/lib/domain";
@@ -30,6 +30,7 @@ function rank(a: Asset) {
 }
 
 export function SubmissionsView({ assets }: { assets: Asset[] }) {
+  const canSubmit = useCurrentUser().can("asset.submit") !== "off";
   const router = useRouter();
   const dir = useDirectory();
   const qctx = useQueryContext();
@@ -150,11 +151,13 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
       <div className="page-head">
         <h1>My submissions</h1>
         <span className="meta tnum">{assets.length} total</span>
-        <div className="actions">
-          <Link href="/submit" className="btn primary">
-            <Plus size={14} /> New submission
-          </Link>
-        </div>
+        {canSubmit && (
+          <div className="actions">
+            <Link href="/submit" className="btn primary">
+              <Plus size={14} /> New submission
+            </Link>
+          </div>
+        )}
       </div>
 
       <div className="q-strip" role="group" aria-label="Quick filters">
