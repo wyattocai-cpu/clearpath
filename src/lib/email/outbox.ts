@@ -8,6 +8,20 @@ import { renderNotificationEmail } from "./templates";
 const SEND_SPACING_MS = 600;
 
 /**
+ * Addresses that are never emailed: the demo accounts use a reserved domain that can't receive
+ * mail. Override with EMAIL_SKIP_DOMAINS (comma-separated) if needed.
+ */
+const SKIP_DOMAINS = (process.env.EMAIL_SKIP_DOMAINS ?? "clearpath.example")
+  .split(",")
+  .map((d) => d.trim().toLowerCase())
+  .filter(Boolean);
+
+function undeliverable(address: string): boolean {
+  const domain = address.split("@").pop()?.toLowerCase() ?? "";
+  return SKIP_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`));
+}
+
+/**
  * Email every notification that's waiting in the outbox (the notifications table).
  *
  * Rows are claimed atomically by claim_notification_emails(), so concurrent drains never send
@@ -47,7 +61,7 @@ export async function drainEmailOutbox(max = 25): Promise<{ claimed: number; sen
   let sentOne = false;
   for (const n of rows) {
     const p = person.get(n.user_id);
-    const skip = !p?.active ? "Recipient is inactive" : !p.email ? "Recipient has no email address" : muted.get(n.user_id)?.has(n.kind) ? "Muted by recipient" : !isNotificationKind(n.kind) ? `No email for ${n.kind}` : null;
+    const skip = !p?.active ? "Recipient is inactive" : !p.email ? "Recipient has no email address" : undeliverable(p.email) ? "Demo address (not emailed)" : muted.get(n.user_id)?.has(n.kind) ? "Muted by recipient" : !isNotificationKind(n.kind) ? `No email for ${n.kind}` : null;
     if (skip) {
       await finish(n.id, "skipped", skip);
       tally.skipped++;
