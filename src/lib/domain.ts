@@ -67,6 +67,19 @@ export const STAGES: { key: Stage; label: string }[] = [
   { key: "published", label: "Published" },
 ];
 
+/** What happens in each stage, in a sentence (stage bar tooltips and Help). */
+export const STAGE_HELP: Record<Stage, string> = {
+  submitted: "Waiting to be picked up. A reviewer assigns it, sets the risk tier and due date, then starts the review.",
+  checklist: "The assigned reviewer checks every item: pass, fail with a note, or not applicable.",
+  revisions: "Sent back to the submitter with a note. Their new version returns to the same reviewer.",
+  escalation: "With Legal for an opinion. Legal resolves it back to the reviewer or on to sign-off.",
+  principal: "Every item passed. A principal reviewer gives final sign-off, which locks the version.",
+  locked: "Approved and read-only. Any change needs a new version and a new review.",
+  published: "Live in market. It can be pulled at any time, and is flagged before its promo ends.",
+  expired: "Pulled from market. It must not be used.",
+  withdrawn: "Withdrawn by its submitter.",
+};
+
 /** Stages with work in progress (the queue board's columns). */
 export const BOARD_STAGES: Stage[] = ["submitted", "checklist", "revisions", "escalation", "principal"];
 

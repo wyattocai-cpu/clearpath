@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, BellRing, Check, CheckCheck, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { MentionTextarea } from "@/components/mention-textarea";
 import { PersonPicker } from "@/components/person-picker";
 import { Avatar, Badge, DueTag, MentionText, NudgeMark, Person, Pill, RiskPill, StagePill } from "@/components/kit";
@@ -12,7 +13,7 @@ import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
 import { markPitfallSeen, proposePitfall } from "@/lib/actions/pitfalls";
-import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/domain";
+import { type CheckResult, type Risk, type Stage, STAGE_HELP, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/domain";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
 import { type Area, Markup } from "./markup";
 import { useChecklist } from "./use-checklist";
@@ -48,6 +49,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   );
   const [now] = useState(() => Date.now());
   const [asking, setAsking] = useState<"escalate" | "request_changes" | null>(null);
+  const [confirmingSignoff, setConfirmingSignoff] = useState(false);
   const [, rememberAsset] = useRecentAssets();
   // Remember this asset so the Workspace nav item reopens it.
   useEffect(() => {
@@ -162,7 +164,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     if (stage === "submitted" && canTriage) {
       if (!asset.assigneeId && canTakeIt)
         actions.push(
-          <button key="s" type="button" className="btn primary" onClick={takeAndStart}>
+          <button key="s" type="button" className="btn primary" onClick={takeAndStart} data-tip="Makes you the reviewer and moves it to checklist review">
             Assign to me and start review
           </button>,
         );
@@ -202,7 +204,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
     if (stage === "principal" && allowed("review.approve_final"))
       actions.push(
         <span key="f" title={blockedReason}>
-          <button type="button" className="btn primary" disabled={!!blockedReason} onClick={() => move("final_signoff", "Signed off. The asset is locked.")}>
+          <button type="button" className="btn primary" disabled={!!blockedReason} onClick={() => setConfirmingSignoff(true)} data-tip="Locks this version. You’ll be asked to confirm.">
             Final sign-off
           </button>
         </span>,
@@ -367,7 +369,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           const skipped = asset.skipped?.includes(s.key) && idx < cur;
           const cls = skipped ? "skipped" : idx < cur ? "done" : idx === cur ? "current" : "";
           return (
-            <li key={s.key} className={cls} aria-current={idx === cur ? "step" : undefined}>
+            <li key={s.key} className={cls} aria-current={idx === cur ? "step" : undefined} data-tip={STAGE_HELP[s.key]} tabIndex={0}>
               {s.label}
             </li>
           );
@@ -525,6 +527,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                               sheet.set(items.filter((i) => i.result === "pass" || i.result === "na").map((i) => ({ id: i.id, result: "pending" as const })), { now: true })
                         }
                         disabled={unchecked === 0 && passed === 0}
+                        data-tip={unchecked > 0 ? "Pass every unchecked item. Failures and not-applicable items stay as they are." : "Set passed and not-applicable items back to unchecked. Failures stay."}
                       >
                         {unchecked > 0 ? (
                           <>
@@ -713,6 +716,33 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </div>
         </section>
       </div>
+
+      {confirmingSignoff && (
+        <ConfirmDialog
+          title="Give final sign-off?"
+          confirmLabel="Yes, give final sign-off"
+          busy={pending}
+          onCancel={() => setConfirmingSignoff(false)}
+          onConfirm={() => {
+            setConfirmingSignoff(false);
+            move("final_signoff", "Signed off. The asset is locked.");
+          }}
+        >
+          <p>
+            You’re signing off <strong>{asset.name}</strong> <span className="mono">v{asset.version}</span> as {me.name}.
+          </p>
+          <ul className="confirm-list">
+            <li>This version is locked. Nobody can change it; any edit needs a new version and a new review.</li>
+            <li>Your sign-off is recorded in the audit trail with your name and the time.</li>
+            <li>{dir.get(asset.ownerId)?.name ?? "The submitter"} is told it’s approved, and it can be published.</li>
+          </ul>
+          {openComments > 0 && (
+            <p className="confirm-warn">
+              {openComments} comment{openComments === 1 ? " is" : "s are"} still open on this asset.
+            </p>
+          )}
+        </ConfirmDialog>
+      )}
 
       {asking && (
         <ReasonDialog

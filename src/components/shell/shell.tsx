@@ -27,6 +27,8 @@ import type { NotificationItem } from "@/lib/data/queries";
 import { isSubmitterOnly, roleName } from "@/lib/domain";
 import { useStored } from "@/lib/use-stored";
 import { LogoMark } from "@/components/logo-mark";
+import { HelpMenu } from "@/components/shell/help";
+import { TooltipLayer } from "@/components/tooltip-layer";
 
 type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
 
@@ -145,11 +147,13 @@ export function Shell({
       <header className="shell-topbar">
         <TopbarTitle pathname={pathname} assetNames={assetNames} />
         <GlobalSearch />
+        <HelpMenu />
         <Notifications items={notifications} unreadTotal={unreadCount} />
       </header>
 
       <main className="shell-main">{children}</main>
       <OpenAssetDialog assets={assets} />
+      <TooltipLayer />
     </div>
   );
 }

@@ -2189,3 +2189,175 @@
     color: var(--ink-muted);
   }
 }
+
+@layer components {
+  /* ---- Tooltip (one for the whole app; see tooltip-layer.tsx) ---- */
+  .tooltip {
+    position: fixed;
+    z-index: 100;
+    max-width: 260px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--surface);
+    font-size: var(--size-small);
+    line-height: 1.35;
+    pointer-events: none;
+    box-shadow: var(--shadow-overlay);
+    animation: tip-in var(--dur-fast) var(--ease-out);
+  }
+  @keyframes tip-in {
+    from {
+      opacity: 0;
+      translate: 0 3px;
+    }
+  }
+  .tooltip.below {
+    animation-name: tip-in-below;
+  }
+  @keyframes tip-in-below {
+    from {
+      opacity: 0;
+      translate: 0 -3px;
+    }
+  }
+  /* Stage steps are focusable for their tooltip; keep the focus ring quiet. */
+  .stages li:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* ---- Confirm dialog ("Are you sure?") ---- */
+  .confirm-dialog {
+    position: fixed;
+    z-index: 61;
+    top: 18vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(480px, calc(100vw - 2 * var(--page-gutter)));
+    padding: var(--space-5);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-overlay);
+    animation: pop-in var(--dur) var(--ease-out);
+  }
+  .confirm-body {
+    margin: var(--space-3) 0 var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .confirm-list {
+    list-style: disc;
+    padding-left: 18px;
+    color: var(--ink-muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .confirm-warn {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    color: var(--status-warn);
+    background: color-mix(in srgb, var(--status-warn) 8%, var(--surface));
+  }
+  .confirm-actions {
+    justify-content: flex-end;
+    gap: var(--space-2);
+  }
+
+  /* ---- Help ---- */
+  .help-menu .menu-heading {
+    padding: 4px var(--space-2) 2px;
+  }
+  .help-menu button,
+  .help-menu-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 6px var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+  }
+  .help-menu-link:hover {
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+  .help-menu svg {
+    color: var(--ink-muted);
+    flex: none;
+  }
+  .menu-divider {
+    height: 1px;
+    margin: 4px var(--space-2);
+    background: var(--line);
+  }
+  .help-kbd {
+    display: inline-flex;
+    align-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    margin-left: auto;
+    border: var(--border-width) solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    justify-content: center;
+  }
+  .help-examples dt .help-kbd {
+    margin: 0 4px 0 0;
+  }
+  .help-panel {
+    width: min(460px, 100vw);
+  }
+  .help-tabs {
+    padding: 0 var(--space-4);
+    gap: var(--space-4);
+    border-bottom: var(--border-width) solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .help-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .help-steps {
+    list-style: decimal;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .help-steps li::marker {
+    color: var(--ink-muted);
+    font-weight: var(--weight-strong);
+  }
+  .help-stages {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .help-stages li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-3) 0;
+    border-top: var(--border-width) solid var(--line);
+  }
+  .help-examples > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-top: var(--border-width) solid var(--line);
+    align-items: baseline;
+  }
+  .help-examples dd {
+    margin: 0;
+  }
+}
