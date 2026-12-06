@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Avatar } from "@/components/kit";
 import { useCurrentUser, useDirectory, type Person } from "@/components/user-context";
 import { roleName } from "@/lib/domain";
@@ -49,6 +49,8 @@ export function MentionTextarea({
   rows,
   autoFocus,
   ariaLabel,
+  onKeyDown,
+  menuPlacement = "above",
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -57,6 +59,10 @@ export function MentionTextarea({
   rows?: number;
   autoFocus?: boolean;
   ariaLabel?: string;
+  /** Keys the suggestion list doesn't use (Esc and Enter while it's closed, ⌘Enter, …). */
+  onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
+  /** Open suggestions above the field (default) or below it, wherever there's room. */
+  menuPlacement?: "above" | "below";
 }) {
   const dir = useDirectory();
   const me = useCurrentUser();
@@ -89,6 +95,8 @@ export function MentionTextarea({
     setCaret(pos);
     setActive(0);
     onChange(next);
+    // The inserted name still matches its own "@", so close the list for this mention.
+    setDismissedAt(q.start);
     ref.current?.focus();
   };
 
@@ -118,7 +126,7 @@ export function MentionTextarea({
         onSelect={(e) => sync(e.currentTarget)}
         onBlur={() => setDismissedAt(q?.start ?? null)}
         onKeyDown={(e) => {
-          if (!open) return;
+          if (!open) return onKeyDown?.(e);
           if (e.key === "ArrowDown") {
             e.preventDefault();
             setActive((highlighted + 1) % matches.length);
@@ -132,11 +140,11 @@ export function MentionTextarea({
             e.preventDefault();
             e.stopPropagation();
             setDismissedAt(q!.start);
-          }
+          } else onKeyDown?.(e);
         }}
       />
       {open && (
-        <ul className="menu mention-menu" role="listbox" id={listId} aria-label="Mention someone">
+        <ul className={`menu mention-menu${menuPlacement === "below" ? " below" : ""}`} role="listbox" id={listId} aria-label="Mention someone">
           {matches.map((p, i) => (
             <li
               key={p.id}

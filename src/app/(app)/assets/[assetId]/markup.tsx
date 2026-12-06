@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { Anchor, CommentItem } from "@/lib/data/detail";
+import { MentionTextarea } from "@/components/mention-textarea";
 
 export type Area = { x: number; y: number; w: number; h: number };
 
@@ -175,18 +176,19 @@ function DraftForm({ area, pending, onPost, onCancel }: { area: Area; pending: b
         submit();
       }}
     >
-      <textarea
-        className="textarea"
+      <MentionTextarea
         rows={3}
         autoFocus
-        placeholder="Comment on this area… mention someone with @Full Name"
+        placeholder="Comment on this area… type @ to mention someone"
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={setBody}
         onKeyDown={(e) => {
           if (e.key === "Escape") onCancel();
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
         }}
-        aria-label="Comment on the highlighted area"
+        ariaLabel="Comment on the highlighted area"
+        // The form sits below the area unless it's near the bottom; suggestions follow it into the open space.
+        menuPlacement={below ? "below" : "above"}
       />
       <div className="row" style={{ justifyContent: "flex-end", marginTop: 6 }}>
         <button type="button" className="btn sm ghost" onClick={onCancel}>

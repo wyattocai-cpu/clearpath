@@ -2139,6 +2139,11 @@
     list-style: none;
     transform-origin: bottom left;
   }
+  .mention-menu.below {
+    top: calc(100% + 4px);
+    bottom: auto;
+    transform-origin: top left;
+  }
   .mention-option {
     display: flex;
     align-items: center;
