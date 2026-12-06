@@ -1963,3 +1963,19 @@
     color: var(--ink-muted);
   }
 }
+
+@layer components {
+  /* @mentions in comments: a soft accent tint; a mention of you is stronger. */
+  .mention {
+    padding: 0 3px;
+    border-radius: var(--radius-tag);
+    color: var(--accent);
+    font-weight: var(--weight-strong);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    white-space: nowrap;
+  }
+  .mention.me {
+    color: var(--accent-ink);
+    background: var(--accent);
+  }
+}

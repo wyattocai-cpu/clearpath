@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, BellRing, Check, CheckCheck, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, Repeat2, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, RiskPill, StagePill } from "@/components/kit";
+import { Avatar, Badge, DueTag, MentionText, NudgeMark, Person, Pill, RiskPill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
@@ -19,6 +19,9 @@ type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 
 const STAGE_ORDER: Stage[] = STAGES.map((s) => s.key);
 const RISKS: Risk[] = ["High", "Standard", "Low"];
+
+/** Select value for the "Assign to me" shortcut (an option, not a user id). */
+const ASSIGN_ME = "__me";
 
 export function Workspace({ detail }: { detail: AssetDetail }) {
   const { asset, review, checklist, comments, versions, disclosures, audit, everVisited } = detail;
@@ -59,6 +62,9 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   };
 
   const stage = asset.stage;
+  // People who can hold a review: active reviewers, legal, principals and brand, never the submitter.
+  const reviewers = dir.list.filter((u) => u.active && u.id !== review.submittedBy && u.roles.some((r) => ["REV", "LEG", "PRN", "BRD"].includes(r)));
+  const canTakeIt = reviewers.some((u) => u.id === me.id);
   // Results change on screen at once and save in the background (see useChecklist).
   const sheet = useChecklist(
     checklist.flatMap((g) => g.items),
@@ -243,17 +249,19 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
             <select
               className="select"
               value={asset.assigneeId ?? ""}
-              onChange={(e) => run(() => updateTriage(review.id, { assigneeId: e.target.value || null }), "Reassigned.")}
+              onChange={(e) => {
+                const toMe = e.target.value === ASSIGN_ME;
+                run(() => updateTriage(review.id, { assigneeId: toMe ? me.id : e.target.value || null }), toMe ? "Assigned to you." : "Reassigned.");
+              }}
               aria-label="Reassign"
             >
               <option value="">Unassigned</option>
-              {dir.list
-                .filter((u) => u.active && u.id !== review.submittedBy && u.roles.some((r) => ["REV", "LEG", "PRN", "BRD"].includes(r)))
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}, {roleName(u.roles[0])}
-                  </option>
-                ))}
+              {canTakeIt && asset.assigneeId !== me.id && <option value={ASSIGN_ME}>Assign to me</option>}
+              {reviewers.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.id === me.id ? `${u.name} (you)` : `${u.name}, ${roleName(u.roles[0])}`}
+                </option>
+              ))}
             </select>
           ) : (
             <Person userId={asset.assigneeId} />
@@ -1027,7 +1035,7 @@ function CommentsTab({
                       </button>
                     )}
                   </div>
-                  <p className="body">{c.body}</p>
+                  <p className="body"><MentionText text={c.body} /></p>
                 </div>
               </div>
               {c.replies.map((r) => {
@@ -1040,7 +1048,7 @@ function CommentsTab({
                         <span className="strong">{ru?.name ?? "—"}</span>
                         <span className="when">{r.when}</span>
                       </div>
-                      <p className="body">{r.body}</p>
+                      <p className="body"><MentionText text={r.body} /></p>
                     </div>
                   </div>
                 );
