@@ -1,0 +1,198 @@
+/*
+ * Motion: short, quiet, purposeful.
+ * - Things arriving (pages, rows, cards) fade and rise a few pixels, staggered.
+ * - Things opening (menus, drawers, dialogs, toasts) ease in from where they come from.
+ * - Controls answer hover and press at once.
+ * Entrance animations fill "backwards" only: once done they leave no transform behind,
+ * so fixed-position children (drawers, toasts) are never trapped inside an animated box.
+ * Individual `translate` / `scale` properties compose with any existing `transform`.
+ */
+@layer motion {
+  /* ---------- keyframes ---------- */
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes drop-in {
+    from {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      translate: 100% 0;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  @keyframes check-pop {
+    0% {
+      scale: 0.4;
+      opacity: 0;
+    }
+    60% {
+      scale: 1.15;
+      opacity: 1;
+    }
+  }
+
+  /* ---------- page load: each page's sections rise in, one after another ---------- */
+  .shell-main > * > *,
+  .login-card {
+    animation: rise-in var(--dur-slow) var(--ease-out) backwards;
+  }
+  .shell-main > * > :nth-child(2) { animation-delay: 40ms; }
+  .shell-main > * > :nth-child(3) { animation-delay: 80ms; }
+  .shell-main > * > :nth-child(4) { animation-delay: 120ms; }
+  .shell-main > * > :nth-child(5) { animation-delay: 160ms; }
+  .shell-main > * > :nth-child(n + 6) { animation-delay: 200ms; }
+  /* Fixed-position overlays rendered inside a page keep their own entrances. */
+  .shell-main > * > :is(.toast, .scrim, .drawer, .open-asset, .open-asset-scrim) {
+    animation-delay: 0ms;
+  }
+
+  /* ---------- lists: rows and cards arrive in a short cascade ---------- */
+  .table tbody tr,
+  .board-card,
+  .lib-card,
+  .pitfall-card,
+  .check-item {
+    animation: rise-in var(--dur) var(--ease-out) backwards;
+  }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(2) { animation-delay: 25ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(3) { animation-delay: 50ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(4) { animation-delay: 75ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(5) { animation-delay: 100ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(6) { animation-delay: 125ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(7) { animation-delay: 150ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(8) { animation-delay: 175ms; }
+  :is(.table tbody tr, .board-card, .lib-card, .pitfall-card, .check-item):nth-child(n + 9) { animation-delay: 200ms; }
+
+  /* ---------- things that open ---------- */
+  .menu {
+    transform-origin: top right;
+    animation: pop-in var(--dur-fast) var(--ease-out);
+  }
+  .scrim,
+  .open-asset-scrim {
+    animation: fade-in var(--dur) ease-out;
+  }
+  .drawer {
+    animation: slide-in-right var(--dur-slow) var(--ease-out);
+  }
+  .open-asset,
+  .perm-confirm {
+    animation: pop-in var(--dur) var(--ease-out);
+  }
+  .toast {
+    animation: toast-in var(--dur) var(--ease-out);
+  }
+  .banner {
+    animation: drop-in var(--dur) var(--ease-out) backwards;
+  }
+  /* Panels revealed in place: AI notes, the fail note form, pitfall panels and tips. */
+  .ai-note,
+  .check-item .note,
+  .pitfall-panel,
+  .sub-pitfalls-body,
+  .revision-note {
+    animation: drop-in var(--dur) var(--ease-out) backwards;
+  }
+  /* Tab panels swap with a quick fade. */
+  .ws-panel-body > *,
+  [role="tabpanel"] {
+    animation: fade-in var(--dur) ease-out backwards;
+  }
+
+  /* ---------- controls answer at once ---------- */
+  .btn,
+  .icon-btn,
+  .chip,
+  .filter-chip,
+  .segmented button,
+  .q-strip-item,
+  .menu button,
+  .nav-link,
+  .sidebar-toggle,
+  .tab,
+  .ws-icon-tab,
+  .input,
+  .select,
+  .textarea {
+    transition:
+      background-color var(--dur-fast) ease-out,
+      border-color var(--dur-fast) ease-out,
+      color var(--dur-fast) ease-out,
+      box-shadow var(--dur-fast) ease-out,
+      scale var(--dur-fast) ease-out;
+  }
+  .btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled),
+  .chip:active,
+  .filter-chip:active,
+  .q-strip-item:active {
+    scale: 0.97;
+  }
+
+  /* Clickable rows and cards: the surface warms slightly; cards lift a pixel. */
+  .table tbody tr {
+    transition: background-color var(--dur-fast) ease-out;
+  }
+  .board-card,
+  .lib-card {
+    transition:
+      border-color var(--dur-fast) ease-out,
+      translate var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out);
+  }
+  .board-card:hover,
+  .lib-card:hover {
+    translate: 0 -1px;
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-lift);
+  }
+
+  /* Checklist: a chosen result's icon pops in. */
+  .result-btns button[aria-pressed="true"] svg {
+    animation: check-pop var(--dur) var(--ease-out);
+  }
+
+  /* Progress bars grow to their new value. */
+  .progress > span {
+    transition: width var(--dur-slow) var(--ease-out);
+  }
+
+  /* The sidebar collapses smoothly. */
+  .shell {
+    transition: grid-template-columns var(--dur) var(--ease-out);
+  }
+
+  /* ---------- reduced motion: no movement, no waiting ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-delay: 0s !important;
+      translate: none !important;
+      scale: none !important;
+    }
+  }
+}
