@@ -201,9 +201,9 @@ function PitfallCard({ p, canApprove, busy, run }: { p: PitfallRow; canApprove: 
         </div>
       )}
 
-      {own && p.status === "pending" && !canApprove && (
+      {own && p.status === "pending" && (
         <div className="pitfall-actions">
-          <span className="small muted">Waiting for a principal or admin.</span>
+          <span className="small muted">{canApprove ? "Your proposal." : "Waiting for a principal or admin."}</span>
           <span className="spacer" />
           <button type="button" className="btn sm ghost" disabled={busy} onClick={() => run(() => withdrawPitfall(p.id))}>
             Withdraw

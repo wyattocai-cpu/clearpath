@@ -9,7 +9,7 @@ import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
-import { markPitfallSeen, proposePitfall, withdrawPitfall } from "@/lib/actions/pitfalls";
+import { markPitfallSeen, proposePitfall } from "@/lib/actions/pitfalls";
 import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/domain";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
 import { type Area, Markup } from "./markup";
@@ -830,7 +830,6 @@ function PitfallControl({
   canPropose: boolean;
   onAction: (action: () => Promise<ActionResult>, success?: string) => void;
 }) {
-  const me = useCurrentUser();
   const [open, setOpen] = useState(false);
   const [proposing, setProposing] = useState(false);
   const [title, setTitle] = useState("");
@@ -848,13 +847,13 @@ function PitfallControl({
           </span>
         </div>
       ))}
-      {canPropose && (
+      {canPropose && !linked.length && (
         <button type="button" className="link small pitfall-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? <ChevronUp size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
-          {linked.length ? "Manage pitfalls" : "Mark as common pitfall"}
+          Mark as common pitfall
         </button>
       )}
-      {open && canPropose && (
+      {open && canPropose && !linked.length && (
         <div className="pitfall-panel">
           {item.pitfalls.length > 0 && (
             <>
@@ -870,21 +869,9 @@ function PitfallControl({
                         {p.guidance} · seen {p.seen}×
                       </div>
                     </div>
-                    {p.onThisItem ? (
-                      p.status === "pending" && p.proposedBy === me.id && p.seen <= 1 ? (
-                        <button type="button" className="btn sm ghost" onClick={() => onAction(() => withdrawPitfall(p.id), "Proposal withdrawn")}>
-                          Withdraw
-                        </button>
-                      ) : (
-                        <span className="small muted row" style={{ gap: 4 }}>
-                          <Check size={12} aria-hidden /> Recorded
-                        </span>
-                      )
-                    ) : (
-                      <button type="button" className="btn sm" onClick={() => onAction(() => markPitfallSeen(p.id, item.id), "Recorded as seen again")}>
-                        Seen here
-                      </button>
-                    )}
+                    <button type="button" className="btn sm" onClick={() => onAction(() => markPitfallSeen(p.id, item.id), "Recorded as seen again")}>
+                      Seen here
+                    </button>
                   </li>
                 ))}
               </ul>
