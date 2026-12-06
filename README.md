@@ -1,13 +1,30 @@
 # Clearpath
 
-An internal marketing compliance review tool for Clearpath. Marketing assets are submitted, triaged, reviewed against product-specific checklists (TILA, UDAAP, state mortgage rules, affiliate disclosures), signed off, and locked with a full audit trail.
+## Dev process
 
-## Tech stack
+The research and design thinking behind this project:
 
-- **[Next.js](https://nextjs.org)** (App Router, TypeScript) — frontend and server routes
-- **Plain CSS + design tokens** (`src/styles/`) — one token sheet, cascade layers per design stage
-- **[Supabase](https://supabase.com)** — Postgres, auth, storage (via `@supabase/ssr`)
-- **[Vercel](https://vercel.com)** — hosting and deployments
+1. [Part 1 — Research](docs/part-1-research.md): compliance requirements by product, user roles, the approval flow, and pain points.
+2. [Part 2 — Design](docs/part-2-design.md): stack choices and page structure.
+3. [Part 3 — Backend](docs/part-3-backend.md): business logic.
+4. [Part 4 — Revisions](docs/part-4-revisions.md): Testing, refining, and improving the product.
+
+
+## Demo Password
+<br>
+`clearpath-demo-6e54d8`
+
+## What it does
+
+Clearpath is an internal tool for getting financial marketing assets through compliance review.
+
+- **Submitters** upload an asset; an AI pre-check flags likely problems before a person sees it. They follow progress on My submissions, nudge reviewers, and upload new versions when changes are requested.
+- **Reviewers** pick up submissions from the Queue, work through a product-specific checklist, comment on the asset (or a highlighted area of it), @mention colleagues, and approve, request changes or escalate.
+- **Legal** resolves escalations; **principals** give final sign-off, which locks the version; **brand** gives brand approval; **admins** manage permissions.
+- Every action is in the audit trail (exportable as CSV). Email notifications go out when someone has something to do.
+- Press **?** anywhere in the app for help.
+
+Row-level security in Postgres decides who sees and does what; separation-of-duties rules (nobody approves their own work) are enforced in the database.
 
 ## Getting started
 
@@ -26,7 +43,20 @@ cp .env.example .env.local   # then fill in the Supabase values
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) and sign in with any demo account listed on the login page.
+
+### Environment variables
+
+| Variable | Needed for |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Everything |
+| `SUPABASE_SECRET_KEY` | Server-only work: email outbox, admin actions |
+| `ANTHROPIC_API_KEY` | The AI pre-check on new submissions |
+| `RESEND_API_KEY` | Sending email (without it, emails are logged instead) |
+| `EMAIL_FROM` | Sender address on a domain verified in Resend (defaults to Resend's test sender) |
+| `CRON_SECRET` | The daily email-outbox sweep (`/api/cron/email-outbox`, scheduled in `vercel.json`) |
+| `NEXT_PUBLIC_SITE_URL` | Links in emails (defaults to the Vercel production URL) |
+| `EMAIL_SKIP_DOMAINS` | Domains never emailed (defaults to `clearpath.example`, the demo accounts) |
 
 If you have access to the Vercel project, you can pull env vars instead of copying them by hand:
 
@@ -34,13 +64,6 @@ If you have access to the Vercel project, you can pull env vars instead of copyi
 vercel link
 vercel env pull .env.local
 ```
-
-### Environment variables
-
-| Variable | Where to find it |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → Data API |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys |
 
 ### Scripts
 
@@ -50,31 +73,18 @@ vercel env pull .env.local
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm run test:e2e` | Playwright end-to-end tests, one spec per role (`e2e/`) |
+| `npm run test:e2e:ui` | The same, in Playwright's UI mode |
 
-## Database
+The e2e tests run against the dev server and the shared demo database, signing in with the demo password (override with `E2E_PASSWORD`).
 
-The schema lives in `supabase/migrations/` and is applied to the hosted project with the Supabase CLI.
+### Database
 
-```bash
-supabase login
-supabase link --project-ref <project-ref>     # once per machine
-supabase migration new <name>                 # create a migration file
-supabase db push                              # apply migrations to the hosted DB
-supabase gen types typescript --linked > src/lib/supabase/database.types.ts
-```
+Migrations live in `supabase/migrations/`. Apply them to the linked project with `supabase db push`, then regenerate types with `supabase gen types typescript --linked > src/lib/supabase/database.types.ts`.
 
-- `20261205120000_core_schema.sql`: tables, permission helpers, hard-rule triggers (immutable versions, append-only audit trail, publish only after final sign-off, separation of duties), RLS and the `asset-files` storage bucket.
-- `20261205120100_reference_data.sql`: permission matrix, products, affiliates, checklist templates, disclosure kinds.
-- `supabase/seed.sql`: demo data (15 users across all 7 roles, 30 assets across every stage). Apply with `supabase db push --remote --include-seed`. Demo users have no password.
+### Deploying
 
-## Deployment
-
-The GitHub repo is connected to Vercel:
-
-- Pushes to `main` deploy to production.
-- Every other branch/PR gets a preview deployment.
-
-Env vars are managed in Vercel → Project → Settings → Environment Variables.
+Production runs on Vercel: `vercel --prod`, or push to `main`.
 
 ## Project structure
 
@@ -82,9 +92,12 @@ Env vars are managed in Vercel → Project → Settings → Environment Variable
 src/
   app/                 # routes (App Router)
     login/             # sign-in (no app shell)
-    (app)/             # pages inside the shell: Queue, Review Workspace, New Submission, Library, Permissions
-  components/          # app shell + shared UI kit
-  lib/mock-data.ts     # wireframe data (until pages read from Supabase)
+    (app)/             # pages inside the shell: Queue, Workspace, Submissions, New Submission, Library, Pitfalls, Profile, Permissions
+    api/               # audit-trail export, email-outbox cron
+  components/          # app shell, help, tooltips, dialogs + shared UI kit
+  lib/actions/         # server actions (reviews, submissions, AI pre-check, pitfalls, permissions)
+  lib/data/            # database queries and mapping
+  lib/email/           # notification emails: templates, Resend sender, outbox
   lib/supabase/        # Supabase clients: browser, server, and proxy session refresh
   styles/              # tokens.css + layout/type/color, components, page assembly
   proxy.ts             # runs before each request; refreshes the Supabase session
@@ -92,17 +105,6 @@ supabase/
   config.jsonc         # Supabase CLI config
   migrations/          # SQL migrations
   seed.sql             # demo data
+e2e/                   # Playwright tests, one spec per role
 docs/                  # research and design notes
 ```
-
-## Dev process
-
-The research and design thinking behind this project:
-
-1. [Part 1 — Research](docs/part-1-research.md): compliance requirements by product, user roles, the approval flow, and pain points.
-2. [Part 2 — Design](docs/part-2-design.md): stack choices and page structure.
-
-
-## Demo Password
-<br>
-`clearpath-demo-6e54d8`

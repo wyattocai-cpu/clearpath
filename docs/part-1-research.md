@@ -1,3 +1,5 @@
+# Part 1: Research
+
 
 Before I could even imagine what the product might look like, I began gathering all the relevant details to shape an internal tool for marketing compliance at a financial services company. 
 

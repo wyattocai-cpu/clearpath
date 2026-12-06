@@ -1,3 +1,5 @@
+# Part 2: Design
+
 My research gave me a good window into the specific blockers and priorities of this system's stakeholders. Next, I'm thinking about the product's design- from both a UI perspective and a system perspective.
 
 <br>
