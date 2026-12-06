@@ -1711,3 +1711,47 @@
     gap: 5px;
   }
 }
+
+@layer components {
+  /* Checklist result: one segmented control with line icons. */
+  .result-btns {
+    gap: 0;
+    padding: 2px;
+    border: var(--border-width) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    align-self: start;
+  }
+  .result-btns button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    transition: background-color 120ms, color 120ms;
+  }
+  .result-btns button:hover:not(:disabled) {
+    background: var(--bg);
+  }
+  .result-btns button.r-pass:hover:not(:disabled) { color: var(--status-pass); }
+  .result-btns button.r-fail:hover:not(:disabled) { color: var(--status-fail); }
+  .result-btns button.r-na:hover:not(:disabled) { color: var(--ink); }
+  .result-btns button:disabled:not([aria-pressed="true"]) {
+    opacity: 0.45;
+  }
+}
+
+@layer components {
+  /* Workspace: the side panel and the app sidebar scroll without a visible scrollbar. */
+  .ws-panel-body,
+  .shell-sidebar {
+    scrollbar-width: none;
+  }
+  .ws-panel-body::-webkit-scrollbar,
+  .shell-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+}

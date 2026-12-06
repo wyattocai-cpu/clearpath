@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, BellRing, Check, ChevronDown, ChevronUp, Download, Eye, EyeOff, History, Info, ListChecks, Lock, MessageSquare, MessageSquarePlus, Minus, Plus, RotateCcw, ScrollText, ShieldCheck, Sparkles, Upload, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -727,13 +727,13 @@ function CheckRow({
     <li className={`check-item ${r}`}>
       <div className="result-btns" role="group" aria-label={`Result for ${item.code}`}>
         <button type="button" className="r-pass" aria-pressed={r === "pass"} disabled={!editable} onClick={() => click("pass")} aria-label="Pass">
-          ✓
+          <Check size={14} strokeWidth={2.5} aria-hidden />
         </button>
         <button type="button" className="r-fail" aria-pressed={r === "fail"} disabled={!editable} onClick={() => click("fail")} aria-label="Fail">
-          ✗
+          <X size={14} strokeWidth={2.5} aria-hidden />
         </button>
         <button type="button" className="r-na" aria-pressed={r === "na"} disabled={!editable} onClick={() => click("na")} aria-label="Not applicable">
-          –
+          <Minus size={14} strokeWidth={2.5} aria-hidden />
         </button>
       </div>
       <div>
