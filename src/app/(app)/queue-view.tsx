@@ -357,7 +357,7 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                 >
                   <Thumb asset={a} />
                   <div className="name">
-                    {a.name} <NudgeMark at={a.nudgedAt} compact />
+                    {a.name} <NudgeMark at={a.nudgedAt} />
                   </div>
                   <div className="sub">{a.product}</div>
                   <div className="foot">

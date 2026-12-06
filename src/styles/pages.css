@@ -1298,26 +1298,17 @@
 @layer components {
   /* ---- Nudge ---- */
   .nudge-mark {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
+    display: inline-grid;
+    place-items: center;
     flex: none;
+    width: 18px;
     height: 18px;
-    padding: 0 6px 0 5px;
-    border-radius: var(--radius-pill);
+    margin-left: 6px;
+    border-radius: 50%;
     border: var(--border-width) solid color-mix(in srgb, var(--status-warn) 35%, var(--surface));
     background: color-mix(in srgb, var(--status-warn) 9%, var(--surface));
     color: var(--status-warn);
-    font-size: 11px;
-    font-weight: var(--weight-strong);
-    line-height: 1;
     vertical-align: middle;
-    white-space: nowrap;
-  }
-  .nudge-mark.compact {
-    width: 18px;
-    padding: 0;
-    justify-content: center;
   }
   .board-card.nudged {
     border-color: color-mix(in srgb, var(--status-warn, #b7791f) 55%, var(--line));
