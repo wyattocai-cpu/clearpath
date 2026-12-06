@@ -1733,12 +1733,13 @@
     color: var(--ink-muted);
     transition: background-color 120ms, color 120ms;
   }
-  .result-btns button:hover:not(:disabled) {
+  /* Hover hints only on unselected buttons, so a choice fills in while the pointer is still on it. */
+  .result-btns button:hover:not(:disabled):not([aria-pressed="true"]) {
     background: var(--bg);
   }
-  .result-btns button.r-pass:hover:not(:disabled) { color: var(--status-pass); }
-  .result-btns button.r-fail:hover:not(:disabled) { color: var(--status-fail); }
-  .result-btns button.r-na:hover:not(:disabled) { color: var(--ink); }
+  .result-btns button.r-pass:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--status-pass); }
+  .result-btns button.r-fail:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--status-fail); }
+  .result-btns button.r-na:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--ink); }
   .result-btns button:disabled:not([aria-pressed="true"]) {
     opacity: 0.45;
   }

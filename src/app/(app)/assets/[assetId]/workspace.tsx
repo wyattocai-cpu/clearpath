@@ -766,8 +766,11 @@ function CheckRow({
   const [draft, setDraft] = useState(item.note ?? "");
   const r = item.result;
   const click = (next: CheckResult) => {
+    // A failure needs a note: ✕ opens the note form (clicking it again closes it).
+    if (next === "fail" && r !== "fail") return setNoting(!noting);
+    // Any other choice closes the note form.
+    setNoting(false);
     if (next === r) return onSet("pending");
-    if (next === "fail") return setNoting(true); // a failure needs a note
     onSet(next);
   };
   return (
