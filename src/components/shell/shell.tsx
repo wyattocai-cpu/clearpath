@@ -29,7 +29,7 @@ import { LogoMark } from "@/components/logo-mark";
 
 type NavItem = { href: string; label: string; icon: ReactNode; match: (p: string) => boolean };
 
-/** Submitters and affiliates: their submissions, their workspace and the submission form. */
+/** Submitters and affiliates: their submissions, their workspace, the submission form and the Library. */
 function submitterNav(lastAsset: string | undefined): NavItem[] {
   return [
     { href: "/submissions", label: "Submissions", icon: <Inbox size={16} />, match: (p) => p.startsWith("/submissions") },
@@ -40,6 +40,7 @@ function submitterNav(lastAsset: string | undefined): NavItem[] {
       match: (p) => p.startsWith("/assets") || p.startsWith("/workspace"),
     },
     { href: "/submit", label: "New", icon: <Plus size={16} />, match: (p) => p === "/submit" },
+    { href: "/library", label: "Library", icon: <LibraryBig size={16} />, match: (p) => p.startsWith("/library") },
   ];
 }
 
@@ -138,7 +139,7 @@ export function Shell({
 
       <header className="shell-topbar">
         <TopbarTitle pathname={pathname} assetNames={assetNames} />
-        <GlobalSearch target={submitter ? "/submissions" : "/library"} />
+        <GlobalSearch />
         <Notifications items={notifications} />
       </header>
 
@@ -175,7 +176,7 @@ function TopbarTitle({ pathname, assetNames }: { pathname: string; assetNames: R
   return <div className="topbar-title">{title}</div>;
 }
 
-function GlobalSearch({ target }: { target: string }) {
+function GlobalSearch() {
   const router = useRouter();
   const [q, setQ] = useState("");
   return (
@@ -186,8 +187,8 @@ function GlobalSearch({ target }: { target: string }) {
       placeholder="Search assets, or approver:, submitter:, stage:…"
       label="Search assets"
       onSubmit={(term) => {
-        // An asset code jumps straight to its workspace; anything else searches the Library (or your Submissions).
-        router.push(/^AST-\d+$/i.test(term) ? `/assets/${term.toUpperCase()}` : `${target}?q=${encodeURIComponent(term)}`);
+        // An asset code jumps straight to its workspace; anything else searches the Library.
+        router.push(/^AST-\d+$/i.test(term) ? `/assets/${term.toUpperCase()}` : `/library?q=${encodeURIComponent(term)}`);
         setQ("");
       }}
     />
