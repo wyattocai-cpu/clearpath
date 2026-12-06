@@ -1,6 +1,9 @@
 "use client";
 
-import { BellRing } from "lucide-react";
+import { BellRing, CalendarClock } from "lucide-react";
+import { useState } from "react";
+import { daysUntil, dueRelative, dueTone } from "@/lib/due";
+import { fmtDue } from "@/lib/data/map";
 
 import type { ReactNode } from "react";
 import { useDirectory } from "@/components/user-context";
@@ -169,6 +172,20 @@ export function NudgeMark({ at }: { at?: string | null }) {
   return (
     <span className="nudge-mark" title={`Nudged by the submitter on ${when}`} aria-label={`Nudged on ${when}`} role="img">
       <BellRing size={11} strokeWidth={2.25} aria-hidden />
+    </span>
+  );
+}
+
+/** Due date with how close it is ("Thu 11 Dec · in 3 days"), coloured by urgency. */
+export function DueTag({ iso, compact = false }: { iso?: string | null; compact?: boolean }) {
+  const [now] = useState(() => Date.now());
+  if (!iso) return null;
+  const days = daysUntil(iso, now);
+  const date = new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return (
+    <span className={`due-tag ${dueTone(days)}`} title={`Due ${fmtDue(iso)} (${dueRelative(days)})`}>
+      <CalendarClock size={11} aria-hidden />
+      {compact ? date : `Due ${fmtDue(iso)} · ${dueRelative(days)}`}
     </span>
   );
 }

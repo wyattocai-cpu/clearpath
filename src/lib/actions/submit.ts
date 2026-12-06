@@ -70,6 +70,8 @@ export async function finishSubmission(input: {
   changeType: ChangeType;
   summary: string;
   notes: string;
+  /** Optional "needed by" date; becomes the review's due date. */
+  dueDate: string | null;
   disclosures: { kindId: string; text: string; placement: string }[];
 }): Promise<FinishResult> {
   const supabase = await createClient();
@@ -91,6 +93,7 @@ export async function finishSubmission(input: {
       change_type: input.changeType,
       change_summary: input.summary.trim(),
       reviewer_notes: input.notes.trim() || null,
+      due_date: input.dueDate || null,
       submitted_by: me,
     })
     .select("id")

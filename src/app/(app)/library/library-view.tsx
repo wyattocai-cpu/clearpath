@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Download, LayoutGrid, List, X } from "lucide-react";
-import { Badge, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { Badge, DueTag, Person, Pill, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -301,6 +301,14 @@ function Drawer({ asset, onClose }: { asset: Asset; onClose: () => void }) {
                 <dd>{product}</dd>
                 <dt>Channel</dt>
                 <dd>{asset.channel}</dd>
+                {asset.dueISO && (
+                  <>
+                    <dt>Due</dt>
+                    <dd>
+                      <DueTag iso={asset.dueISO} />
+                    </dd>
+                  </>
+                )}
                 <dt>Owner</dt>
                 <dd>
                   <Person userId={asset.ownerId} />

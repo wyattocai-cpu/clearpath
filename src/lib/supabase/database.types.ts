@@ -43,14 +43,14 @@ export type Database = {
                   ]
                 },"asset_versions": {
                   Row: {
-                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at": string,"file_name": string,"file_size": number,"id": string,"mime_type": string,"reviewer_notes": string | null,"storage_path": string,"submitted_by": string,"version": number
+                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at": string,"due_date": string | null,"file_name": string,"file_size": number,"id": string,"mime_type": string,"reviewer_notes": string | null,"storage_path": string,"submitted_by": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at"?: string,"file_name": string,"file_size": number,"id"?: string,"mime_type": string,"reviewer_notes"?: string | null,"storage_path": string,"submitted_by": string,"version": number
+                    "asset_id": string,"change_summary": string,"change_type": Database["public"]['Enums']["change_type"],"content_hash": string,"created_at"?: string,"due_date"?: string | null,"file_name": string,"file_size": number,"id"?: string,"mime_type": string,"reviewer_notes"?: string | null,"storage_path": string,"submitted_by": string,"version": number
                   }
                   Update: {
-                    "asset_id"?: string,"change_summary"?: string,"change_type"?: Database["public"]['Enums']["change_type"],"content_hash"?: string,"created_at"?: string,"file_name"?: string,"file_size"?: number,"id"?: string,"mime_type"?: string,"reviewer_notes"?: string | null,"storage_path"?: string,"submitted_by"?: string,"version"?: number
+                    "asset_id"?: string,"change_summary"?: string,"change_type"?: Database["public"]['Enums']["change_type"],"content_hash"?: string,"created_at"?: string,"due_date"?: string | null,"file_name"?: string,"file_size"?: number,"id"?: string,"mime_type"?: string,"reviewer_notes"?: string | null,"storage_path"?: string,"submitted_by"?: string,"version"?: number
                   }
                   Relationships: [
                     {

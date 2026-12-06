@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { AlertTriangle, BellRing, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Avatar, Badge, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
+import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { useRecentAssets } from "@/components/shell/open-asset";
 import { type ActionResult, type Move, addComment, brandApprove, moveReview, nudgeReview, restoreVersion, setCheckResult, setCommentResolved, updateTriage } from "@/lib/actions/review";
@@ -189,6 +189,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
               <Pill tone={riskTone(asset.risk)}>{asset.risk}</Pill>
             )}
             {review.brandApprovedBy && <Pill tone="pass">Brand approved</Pill>}
+            {!closed && <DueTag iso={asset.dueISO} />}
           </div>
         </div>
         <div className="ws-assignee">
@@ -213,6 +214,18 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
             <Person userId={asset.assigneeId} />
           )}
         </div>
+        {canTriage && (
+          <label className="ws-assignee">
+            <span className="label">Due</span>
+            <input
+              type="date"
+              className="input ws-due"
+              value={asset.dueISO ?? ""}
+              onChange={(e) => run(() => updateTriage(review.id, { dueDate: e.target.value || null }), e.target.value ? "Due date updated." : "Due date cleared.")}
+              aria-label="Due date"
+            />
+          </label>
+        )}
         <div className="ws-actions">{actions}</div>
       </header>
 

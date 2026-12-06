@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, BellRing, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
-import { Avatar, Badge, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { ArrowDown, BellRing, CalendarClock, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
+import { Avatar, Badge, DueTag, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { dueThisWeek } from "@/lib/due";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { matchesQuery, parseQuery } from "@/lib/filter-query";
@@ -60,6 +61,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
   const [tile, setTile] = useState<TileKey | null>(null);
   const [onlyMine, setOnlyMine] = useState(false);
   const [onlyNudged, setOnlyNudged] = useState(false);
+  const [dueSoon, setDueSoon] = useState(false);
   const [product, setProduct] = useState<string | null>(null);
   const [channel, setChannel] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
@@ -76,6 +78,7 @@ export function QueueView({ assets }: { assets: Asset[] }) {
       if (tile && !TILES.find((t) => t.key === tile)!.test(a, currentUser.id)) return false;
       if (onlyMine && a.assigneeId !== currentUser.id) return false;
       if (onlyNudged && !a.nudgedAt) return false;
+      if (dueSoon && !dueThisWeek(a.dueISO)) return false;
       if (product && a.product !== product) return false;
       if (channel && a.channel !== channel) return false;
       if (stage && view === "table" && a.stage !== stage) return false;
@@ -86,13 +89,14 @@ export function QueueView({ assets }: { assets: Asset[] }) {
       sort === "due" ? cmp(dueDay(a), dueDay(b)) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
     );
     return list;
-  }, [ACTIVE, parsed, qctx, tile, onlyMine, onlyNudged, product, channel, stage, risk, sort, view, currentUser.id]);
+  }, [ACTIVE, parsed, qctx, tile, onlyMine, onlyNudged, dueSoon, product, channel, stage, risk, sort, view, currentUser.id]);
 
   const clearAll = () => {
     setQuery("");
     setTile(null);
     setOnlyMine(false);
     setOnlyNudged(false);
+    setDueSoon(false);
     setProduct(null);
     setChannel(null);
     setStage(null);
@@ -174,6 +178,10 @@ export function QueueView({ assets }: { assets: Asset[] }) {
           </button>
         )}
         <FilterChip label="Risk" value={risk} options={["High", "Standard", "Low"]} onChange={(v) => setRisk(v as Risk | null)} />
+        <button type="button" className={`chip ${dueSoon ? "on" : ""}`} aria-pressed={dueSoon} onClick={() => setDueSoon(!dueSoon)} title="Overdue or due in the next 7 days">
+          <CalendarClock size={12} /> Due this week <span className="tnum muted">{ACTIVE.filter((a) => dueThisWeek(a.dueISO)).length}</span>
+          {dueSoon && <X size={12} />}
+        </button>
         {(onlyNudged || ACTIVE.some((a) => a.nudgedAt)) && (
           <button type="button" className={`chip ${onlyNudged ? "on" : ""}`} aria-pressed={onlyNudged} onClick={() => setOnlyNudged(!onlyNudged)}>
             <BellRing size={12} /> Nudged <span className="tnum muted">{ACTIVE.filter((a) => a.nudgedAt).length}</span>
@@ -294,7 +302,7 @@ function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hi
                   </td>
                 )}
                 {show("age") && <td className={`num ${isStuck(a) ? "stuck" : ""}`}>{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</td>}
-                {show("due") && <td className="tnum">{a.due}</td>}
+                {show("due") && <td>{a.dueISO ? <DueTag iso={a.dueISO} compact /> : <span className="muted">—</span>}</td>}
               </tr>
             ))}
             {list.length === 0 && (
@@ -367,6 +375,7 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                     <RiskPill risk={a.risk} />
                     <Badge>v{a.version}</Badge>
                     <NudgeMark at={a.nudgedAt} />
+                    <DueTag iso={a.dueISO} compact />
                     <span className="age">{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</span>
                     <span title={dir.get(a.assigneeId)?.name ?? "Unassigned"}>
                       <Avatar name={dir.get(a.assigneeId)?.name} />

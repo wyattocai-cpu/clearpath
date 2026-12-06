@@ -48,6 +48,7 @@ export type SubmitRefData = {
     changeType: ChangeType;
     summary: string;
     notes: string;
+    dueDate: string | null;
     /** When changes were requested: the reviewer's note and the failing checks. */
     toFix: { note: string | null; by: string | null; items: { code: string; title: string; note: string | null }[] } | null;
   } | null;
@@ -110,6 +111,9 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
     Object.fromEntries((base?.disclosures ?? []).map((d) => [d.kind_id, { text: d.text, placement: d.placement }])),
   );
   const [notes, setNotes] = useState(base?.notes ?? "");
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  // Carry the due date into a new version unless it has already passed.
+  const [dueDate, setDueDate] = useState(() => (base?.dueDate && base.dueDate >= today ? base.dueDate : ""));
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +157,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
   if (detailsFilled < detailsTotal) missing.push(`${detailsTotal - detailsFilled} detail${detailsTotal - detailsFilled > 1 ? "s" : ""}`);
   if (missingDisc.length) missing.push(missingDisc.map((k) => `${k.name.toLowerCase()}`).join(", "));
   if (promoStart && promoEnd && promoEnd < promoStart) missing.push("promo end after start");
+  if (dueDate && dueDate < today) missing.push("a due date that isn’t in the past");
   const canSubmit = missing.length === 0 && !busy;
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -208,6 +213,7 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
         changeType,
         summary,
         notes,
+        dueDate: dueDate || null,
         disclosures: kinds.map((k) => ({ kindId: k.id, text: disc[k.id]?.text ?? "", placement: disc[k.id]?.placement ?? "footer" })),
       });
       if (!done.ok) throw new Error(done.error);
@@ -398,6 +404,8 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             <dd>{channel || <span className="muted">—</span>}</dd>
             <dt>Affiliate</dt>
             <dd>{isAffiliate ? ref.affiliates.find((a) => a.id === affiliateId)?.name ?? <span className="muted">Not chosen</span> : "None (Clearpath only)"}</dd>
+            <dt>Needed by</dt>
+            <dd className="tnum">{dueDate || <span className="muted">No date</span>}</dd>
             <dt>Promo dates</dt>
             <dd className="tnum">{promoStart || promoEnd ? `${promoStart || "?"} → ${promoEnd || "?"}` : <span className="muted">—</span>}</dd>
             <dt>Change type</dt>
@@ -510,6 +518,14 @@ export function SubmitForm({ ref_: ref }: { ref_: SubmitRefData }) {
             <input className="input" type="date" value={promoEnd} min={promoStart || undefined} onChange={(e) => setPromoEnd(e.target.value)} />
             <span className="hint">You’ll be alerted 14 days before this date to pull the asset.</span>
           </label>
+          <label className="field">
+            <span className="label">
+              Needed by <span className="muted">(optional)</span>
+            </span>
+            <input className="input" type="date" value={dueDate} min={today} onChange={(e) => setDueDate(e.target.value)} />
+            <span className="hint">For launches or campaigns with a fixed date. Reviewers see it as the due date.</span>
+          </label>
+          <div className="field" aria-hidden />
           <fieldset className="field full" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="label" style={{ marginBottom: 5 }}>
               Change type

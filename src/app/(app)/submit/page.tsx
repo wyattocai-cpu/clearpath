@@ -42,6 +42,7 @@ export default async function SubmitPage({ searchParams }: PageProps<"/submit">)
         changeType: v?.change_type ?? "material",
         summary: v?.change_summary ?? "",
         notes: v?.reviewer_notes ?? "",
+        dueDate: base.dueISO ?? null,
         toFix:
           rv?.stage === "revisions"
             ? { note: rv.revision_note, by: rv.profiles?.full_name ?? null, items: fails ?? [] }

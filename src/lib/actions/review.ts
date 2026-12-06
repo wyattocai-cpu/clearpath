@@ -168,11 +168,12 @@ export async function moveReview(reviewId: string, move: Move, opts: { reason?: 
   return done();
 }
 
-export async function updateTriage(reviewId: string, patch: { assigneeId?: string | null; risk?: DbRisk }): Promise<ActionResult> {
+export async function updateTriage(reviewId: string, patch: { assigneeId?: string | null; risk?: DbRisk; dueDate?: string | null }): Promise<ActionResult> {
   const supabase = await createClient();
   const update: Database["public"]["Tables"]["reviews"]["Update"] = {};
   if (patch.assigneeId !== undefined) update.assignee_id = patch.assigneeId;
   if (patch.risk) update.risk_tier = patch.risk;
+  if (patch.dueDate !== undefined) update.due_date = patch.dueDate;
   const { error, count } = await supabase.from("reviews").update(update, { count: "exact" }).eq("id", reviewId);
   if (error) return fail(error.message);
   if (!count) return fail("You can’t triage this review.");

@@ -1455,3 +1455,37 @@
     margin-left: 0;
   }
 }
+
+@layer components {
+  /* ---- Due date tag ---- */
+  .due-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: var(--radius-pill);
+    border: var(--border-width) solid var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-size: var(--size-small);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .due-tag.warn {
+    color: var(--status-warn);
+    border-color: color-mix(in srgb, var(--status-warn) 35%, var(--surface));
+    background: color-mix(in srgb, var(--status-warn) 8%, var(--surface));
+  }
+  .due-tag.fail {
+    color: var(--status-fail);
+    border-color: color-mix(in srgb, var(--status-fail) 35%, var(--surface));
+    background: color-mix(in srgb, var(--status-fail) 7%, var(--surface));
+    font-weight: var(--weight-strong);
+  }
+}
+@layer assembly {
+  .ws-due {
+    width: 150px;
+  }
+}

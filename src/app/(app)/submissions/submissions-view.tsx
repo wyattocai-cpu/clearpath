@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { BellRing, Plus, Upload } from "lucide-react";
-import { Badge, NudgeMark, StagePill, Thumb } from "@/components/kit";
+import { Badge, DueTag, NudgeMark, StagePill, Thumb } from "@/components/kit";
 import { FilterInput, useQueryContext } from "@/components/filter-input";
 import { useDirectory } from "@/components/user-context";
 import { nudgeReview } from "@/lib/actions/review";
@@ -91,6 +91,7 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
         </td>
         <td className={where.yourTurn ? "subs-your-turn" : undefined}>{where.text}</td>
         <td className={`num ${isStuck(a) ? "stuck" : ""}`}>{rank(a) <= 2 ? formatAge(a.ageHours) : "—"}</td>
+        <td>{rank(a) <= 2 && a.dueISO ? <DueTag iso={a.dueISO} compact /> : <span className="muted">—</span>}</td>
         <td className="subs-action" onClick={(e) => e.stopPropagation()}>
           {a.stage === "revisions" ? (
             <Link href={`/submit?asset=${a.id}`} className="btn sm primary">
@@ -126,6 +127,7 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
               <th>Stage</th>
               <th>Where it is</th>
               <th className="num">In stage</th>
+              <th>Due</th>
               <th />
             </tr>
           </thead>
@@ -133,7 +135,7 @@ export function SubmissionsView({ assets }: { assets: Asset[] }) {
             {rows.map(renderRow)}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="muted" style={{ textAlign: "center", height: 80 }}>
+                <td colSpan={6} className="muted" style={{ textAlign: "center", height: 80 }}>
                   {empty}
                 </td>
               </tr>

@@ -8,6 +8,7 @@
  * Values are matched case-insensitively by "contains". A comma means OR, a
  * leading "-" negates the term, and quotes allow spaces.
  */
+import { daysUntil } from "@/lib/due";
 import { AFFILIATES, CHANNELS, PRODUCTS, type Asset, type Stage, stageLabel } from "@/lib/mock-data";
 
 export type QueryContext = {
@@ -42,6 +43,17 @@ export const FIELDS: Field[] = [
   { key: "channel", aliases: [], hint: "Channel", values: () => [...CHANNELS], get: (a) => [a.channel] },
   { key: "risk", aliases: ["tier"], hint: "Risk tier", values: () => ["High", "Standard", "Low"], get: (a) => [a.risk] },
   { key: "affiliate", aliases: ["partner"], hint: "Affiliate partner", values: () => ["none", ...AFFILIATES], get: (a) => [a.affiliate] },
+  {
+    key: "due",
+    aliases: ["deadline"],
+    hint: "Due date: overdue, today, this week, none",
+    values: () => ["overdue", "today", "this week", "none"],
+    get: (a) => {
+      if (!a.dueISO) return [null];
+      const d = daysUntil(a.dueISO);
+      return [d < 0 ? "overdue" : null, d === 0 ? "today" : null, d <= 7 ? "this week" : null, a.due];
+    },
+  },
   { key: "resubmission", aliases: ["resubmitted", "resub"], hint: "A new version of an earlier submission", values: () => ["yes", "no"], get: (a) => [a.version > 1 ? "yes" : "no"] },
   { key: "nudged", aliases: ["nudge"], hint: "Nudged by the submitter", values: () => ["yes", "no"], get: (a) => [a.nudgedAt ? "yes" : "no"] },
   { key: "id", aliases: ["code"], hint: "Asset ID", values: () => [], get: (a) => [a.id] },
