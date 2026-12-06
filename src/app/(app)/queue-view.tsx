@@ -1,0 +1,422 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ChevronDown, Columns3, LayoutGrid, Plus, Table2, X } from "lucide-react";
+import { Avatar, Badge, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
+import { currentUser } from "@/lib/current-user";
+import {
+  ASSETS,
+  BOARD_STAGES,
+  CHANNELS,
+  PRODUCTS,
+  type Asset,
+  type Risk,
+  type Stage,
+  formatAge,
+  getUser,
+  isStuck,
+  stageLabel,
+} from "@/lib/mock-data";
+import { useStored } from "@/lib/use-stored";
+
+type TileKey = "mine" | "revision" | "escalated" | "stuck" | "promos";
+
+const TILES: { key: TileKey; label: string; tone?: string; sub: (n: Asset[]) => string; test: (a: Asset) => boolean }[] = [
+  { key: "mine", label: "Needs my review", test: (a) => a.assigneeId === currentUser.id && ["triage", "checklist", "principal"].includes(a.stage), sub: (l) => `${l.filter((a) => dueDay(a) <= 12).length} due this week` },
+  { key: "revision", label: "In revision", test: (a) => a.stage === "revisions", sub: () => "Waiting on submitters" },
+  { key: "escalated", label: "Escalated", tone: "escalated", test: (a) => a.stage === "escalation", sub: () => "With Legal" },
+  { key: "stuck", label: "Stuck > 3 days", tone: "warn", test: isStuck, sub: (l) => (l.length ? `Oldest ${Math.max(...l.map((a) => Math.round(a.ageHours / 24)))} days` : "None") },
+  { key: "promos", label: "Promos expiring", tone: "fail", test: (a) => !!a.promoExpiring, sub: () => "Within 14 days — pull or renew" },
+];
+
+type Col = "product" | "channel" | "stage" | "assignee" | "risk" | "age" | "due";
+const COLS: { key: Col; label: string }[] = [
+  { key: "product", label: "Product" },
+  { key: "channel", label: "Channel" },
+  { key: "stage", label: "Stage" },
+  { key: "assignee", label: "Assignee" },
+  { key: "risk", label: "Risk" },
+  { key: "age", label: "Age" },
+  { key: "due", label: "Due" },
+];
+
+function dueDay(a: Asset): number {
+  const m = a.due.match(/(\d+) Dec/);
+  return m ? Number(m[1]) : 99;
+}
+
+/** Every asset still moving through review (Locked / Published / Expired live in the Library). */
+const ACTIVE = ASSETS.filter((a) => BOARD_STAGES.includes(a.stage) || a.promoExpiring);
+
+export function QueueView() {
+  const router = useRouter();
+  const [view, setView] = useStored<"table" | "board">("cp.queue.view", "table");
+  const [tile, setTile] = useState<TileKey | null>(null);
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [product, setProduct] = useState<string | null>(null);
+  const [channel, setChannel] = useState<string | null>(null);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [risk, setRisk] = useState<Risk | null>(null);
+  const [sort, setSort] = useState<"due" | "age" | "name">("due");
+  const [hidden, setHidden] = useState<Col[]>([]);
+
+  const filtered = useMemo(() => {
+    let list = ACTIVE.filter((a) => {
+      if (tile && !TILES.find((t) => t.key === tile)!.test(a)) return false;
+      if (onlyMine && a.assigneeId !== currentUser.id) return false;
+      if (product && a.product !== product) return false;
+      if (channel && a.channel !== channel) return false;
+      if (stage && view === "table" && a.stage !== stage) return false;
+      if (risk && a.risk !== risk) return false;
+      return true;
+    });
+    list = [...list].sort((a, b) =>
+      sort === "due" ? dueDay(a) - dueDay(b) : sort === "age" ? b.ageHours - a.ageHours : a.name.localeCompare(b.name),
+    );
+    return list;
+  }, [tile, onlyMine, product, channel, stage, risk, sort, view]);
+
+  const clearAll = () => {
+    setTile(null);
+    setOnlyMine(false);
+    setProduct(null);
+    setChannel(null);
+    setStage(null);
+    setRisk(null);
+  };
+
+  const open = (a: Asset) => router.push(`/assets/${a.id}`);
+
+  return (
+    <div className={`queue ${view === "board" ? "queue-board-mode" : ""}`}>
+      <div className="page-head">
+        <h1>Queue</h1>
+        <div className="actions">
+          <Link href="/submit" className="btn primary">
+            <Plus size={14} /> New submission
+          </Link>
+        </div>
+      </div>
+
+      {view === "table" ? (
+        <div className="q-tiles">
+          {TILES.map((t) => {
+            const list = ACTIVE.filter(t.test);
+            return (
+              <button
+                key={t.key}
+                type="button"
+                className={`tile ${t.tone ?? ""} ${tile === t.key ? "active" : ""}`}
+                aria-pressed={tile === t.key}
+                onClick={() => setTile(tile === t.key ? null : t.key)}
+              >
+                <span className="label">{t.label}</span>
+                <span className="value">{list.length}</span>
+                <span className="sub">{t.sub(list)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="q-strip card">
+          {TILES.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={`q-strip-item ${t.tone ?? ""} ${tile === t.key ? "active" : ""}`}
+              aria-pressed={tile === t.key}
+              onClick={() => setTile(tile === t.key ? null : t.key)}
+            >
+              <span>{t.label}</span>
+              <span className="strong tnum">{ACTIVE.filter(t.test).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="q-toolbar">
+        <div className="segmented" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === "table"} onClick={() => setView("table")}>
+            <Table2 size={13} /> Table
+          </button>
+          <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}>
+            <LayoutGrid size={13} /> Board
+          </button>
+        </div>
+        <FilterChip label="Product" value={product} options={PRODUCTS.map((p) => p.key)} onChange={setProduct} />
+        <FilterChip label="Channel" value={channel} options={[...CHANNELS]} onChange={setChannel} />
+        {view === "table" && (
+          <FilterChip
+            label="Stage"
+            value={stage ? stageLabel(stage) : null}
+            options={BOARD_STAGES.map(stageLabel)}
+            onChange={(v) => setStage(v ? BOARD_STAGES.find((s) => stageLabel(s) === v)! : null)}
+          />
+        )}
+        {onlyMine && (
+          <button type="button" className="chip on" onClick={() => setOnlyMine(false)}>
+            Assignee: Me <X size={12} />
+          </button>
+        )}
+        <FilterChip label="Risk" value={risk} options={["High", "Standard", "Low"]} onChange={(v) => setRisk(v as Risk | null)} />
+        <button type="button" className="toggle-field" onClick={() => setOnlyMine(!onlyMine)}>
+          <span className="toggle" role="switch" aria-checked={onlyMine} />
+          Only mine
+        </button>
+        <div className="q-toolbar-end">
+          {view === "table" && (
+            <>
+              <Menu
+                trigger={
+                  <>
+                    Sort: {sort === "due" ? "Due date" : sort === "age" ? "Age" : "Name"} <ArrowDown size={12} />
+                  </>
+                }
+                items={[
+                  { label: "Due date", checked: sort === "due", onSelect: () => setSort("due") },
+                  { label: "Age (oldest first)", checked: sort === "age", onSelect: () => setSort("age") },
+                  { label: "Name", checked: sort === "name", onSelect: () => setSort("name") },
+                ]}
+              />
+              <Menu
+                trigger={
+                  <>
+                    <Columns3 size={13} /> Columns
+                  </>
+                }
+                keepOpen
+                items={COLS.map((c) => ({
+                  label: c.label,
+                  checked: !hidden.includes(c.key),
+                  onSelect: () => setHidden((h) => (h.includes(c.key) ? h.filter((k) => k !== c.key) : [...h, c.key])),
+                }))}
+              />
+            </>
+          )}
+          <Menu
+            bordered
+            trigger={
+              <>
+                Saved view: {tile === "mine" ? "Needs my review" : tile === "stuck" ? "Stuck work" : onlyMine ? "My assets" : "All active"}{" "}
+                <ChevronDown size={12} />
+              </>
+            }
+            items={[
+              { label: "All active", onSelect: clearAll },
+              { label: "Needs my review", onSelect: () => (clearAll(), setTile("mine")) },
+              { label: "My assets", onSelect: () => (clearAll(), setOnlyMine(true)) },
+              { label: "Stuck work", onSelect: () => (clearAll(), setTile("stuck")) },
+            ]}
+          />
+        </div>
+      </div>
+
+      {view === "table" ? (
+        <QueueTable list={filtered} hidden={hidden} onOpen={open} onClear={clearAll} sort={sort} />
+      ) : (
+        <QueueBoard list={filtered} onOpen={open} />
+      )}
+    </div>
+  );
+}
+
+function QueueTable({ list, hidden, onOpen, onClear, sort }: { list: Asset[]; hidden: Col[]; onOpen: (a: Asset) => void; onClear: () => void; sort: string }) {
+  const show = (c: Col) => !hidden.includes(c);
+  return (
+    <div className="card flush q-table-wrap">
+      <div className="q-table-scroll">
+        <table className="table q-table">
+          <thead>
+            <tr>
+              <th className="c-asset">Asset</th>
+              {show("product") && <th>Product</th>}
+              {show("channel") && <th>Channel</th>}
+              {show("stage") && <th>Stage</th>}
+              {show("assignee") && <th>Assignee</th>}
+              {show("risk") && <th>Risk</th>}
+              {show("age") && <th className="num">Age {sort === "age" && "↓"}</th>}
+              {show("due") && <th>Due {sort === "due" && "↓"}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((a) => (
+              <tr key={a.id} className="clickable" onClick={() => onOpen(a)}>
+                <td className="c-asset">
+                  <div className="asset-cell">
+                    <Thumb asset={a} className="sm" />
+                    <div style={{ minWidth: 0 }}>
+                      <Link href={`/assets/${a.id}`} className="name" onClick={(e) => e.stopPropagation()}>
+                        {a.name}
+                      </Link>
+                      <div className="meta">
+                        {a.id} · v{a.version}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                {show("product") && <td>{a.product}</td>}
+                {show("channel") && <td>{a.channel}</td>}
+                {show("stage") && (
+                  <td>
+                    <StagePill stage={a.stage} />
+                  </td>
+                )}
+                {show("assignee") && (
+                  <td>
+                    <Person userId={a.assigneeId} />
+                  </td>
+                )}
+                {show("risk") && (
+                  <td>
+                    <RiskPill risk={a.risk} />
+                  </td>
+                )}
+                {show("age") && <td className={`num ${isStuck(a) ? "stuck" : ""}`}>{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</td>}
+                {show("due") && <td className="tnum">{a.due}</td>}
+              </tr>
+            ))}
+            {list.length === 0 && (
+              <tr>
+                <td colSpan={8} className="muted" style={{ textAlign: "center", height: 120 }}>
+                  Nothing matches these filters.{" "}
+                  <button type="button" className="link" onClick={onClear}>
+                    Clear filters
+                  </button>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="pager">
+        <span className="tnum">
+          1–{list.length} of {list.length}
+        </span>
+        <span>Rows per page: 25</span>
+        <div className="pages">
+          <button type="button" aria-label="Previous page" disabled>‹</button>
+          <button type="button" aria-current="page">1</button>
+          <button type="button" aria-label="Next page" disabled>›</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => void }) {
+  const cols = BOARD_STAGES.map((s) => ({ stage: s, items: list.filter((a) => a.stage === s) }));
+  const max = Math.max(1, ...cols.map((c) => c.items.length));
+  return (
+    <div className="q-board">
+      {cols.map((c) => {
+        const busiest = c.items.length === max && max > 1;
+        return (
+          <section key={c.stage} className={`q-col ${busiest ? "busy" : ""}`} aria-label={stageLabel(c.stage)}>
+            <header className="q-col-head">
+              <div className="row">
+                <span className="strong">{stageLabel(c.stage)}</span>
+                <span className="muted tnum">{c.items.length}</span>
+              </div>
+              <div className="q-load">
+                <span style={{ width: `${(c.items.length / max) * 100}%` }} />
+              </div>
+            </header>
+            <div className="q-col-body">
+              {c.items.map((a) => (
+                <article
+                  key={a.id}
+                  className={`board-card ${isStuck(a) ? "stuck" : ""}`}
+                  tabIndex={0}
+                  onClick={() => onOpen(a)}
+                  onKeyDown={(e) => e.key === "Enter" && onOpen(a)}
+                >
+                  <Thumb asset={a} />
+                  <div className="name">{a.name}</div>
+                  <div className="sub">{a.product}</div>
+                  <div className="foot">
+                    <RiskPill risk={a.risk} />
+                    <Badge>v{a.version}</Badge>
+                    <span className="age">{isStuck(a) ? `${formatAge(a.ageHours)} · stuck` : formatAge(a.ageHours)}</span>
+                    <span title={getUser(a.assigneeId)?.name ?? "Unassigned"}>
+                      <Avatar name={getUser(a.assigneeId)?.name} />
+                    </span>
+                  </div>
+                </article>
+              ))}
+              {c.items.length === 0 && <p className="muted small q-empty">Nothing here</p>}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---- small dropdowns ---- */
+
+function FilterChip({ label, value, options, onChange }: { label: string; value: string | null; options: string[]; onChange: (v: string | null) => void }) {
+  if (value) {
+    return (
+      <button type="button" className="chip on" onClick={() => onChange(null)} aria-label={`Clear ${label} filter`}>
+        {label}: {value} <X size={12} />
+      </button>
+    );
+  }
+  return (
+    <Menu
+      chip
+      trigger={
+        <>
+          {label} <ChevronDown size={12} />
+        </>
+      }
+      items={options.map((o) => ({ label: o, onSelect: () => onChange(o) }))}
+    />
+  );
+}
+
+type MenuItem = { label: string; checked?: boolean; onSelect: () => void };
+
+function Menu({ trigger, items, chip, bordered, keepOpen }: { trigger: React.ReactNode; items: MenuItem[]; chip?: boolean; bordered?: boolean; keepOpen?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <button type="button" className={chip ? "chip" : bordered ? "btn" : "btn ghost"} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+        {trigger}
+      </button>
+      {open && (
+        <div className="menu" role="menu" style={{ top: "calc(100% + 4px)", left: chip ? 0 : undefined, right: chip ? undefined : 0 }}>
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={it.checked}
+              onClick={() => {
+                it.onSelect();
+                if (!keepOpen) setOpen(false);
+              }}
+            >
+              {it.checked !== undefined && <span style={{ width: 12 }}>{it.checked ? "✓" : ""}</span>}
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,28 +2,28 @@
 Before I could even imagine what the product might look like, I began gathering all the relevant details to shape an internal tool for marketing compliance at a financial services company. 
 
 Initial findings:
-	- For each service that Clearpath offers, there are actually unique considerations that have to be applied to each, in addition to broader, ubiquitous rules and regulations
-		- **Personal Loans and Credit Cards**
-			- Subject to the [Truth in Lending Act](https://www.occ.gov/topics/consumers-and-communities/consumer-protection/truth-in-lending/index-truth-in-lending.html)
-			- Triggering terms
-			- Schumer box
-			- Promo disclosures
-		- **Mortgage Prequalification**
-			- Varies state by state
-			- **ASSUMPTION: I will assume California for this project**
-		- **Ubiquitous**
-			- UDAAP: the catch-all "unfair, deceptive, or abusive" standard
-			- Text and call consent must be specific and documented
-			- You must be able to opt out of emails
-		- **Affiliates**
-			- Must disclose they're paid
-			- Clearpath is liable for claims affiliates make
-			- Digital comparison shopping tools are also subject to these rules
-	- Another contributor to the bottleneck is the innate conflict between throughput and auditability. Throughout the industry, the consensus records kept seem to be:
-		- Final approved asset
-		- disclosures
-		- evidence of how it was reviewed/approved
-		**- ASSUMPTION: These records are an educated assumption that I will be using throughout this project**
+- For each service that Clearpath offers, there are actually unique considerations that have to be applied to each, in addition to broader, ubiquitous rules and regulations
+	- **Personal Loans and Credit Cards**
+		- Subject to the [Truth in Lending Act](https://www.occ.gov/topics/consumers-and-communities/consumer-protection/truth-in-lending/index-truth-in-lending.html)
+		- Triggering terms
+		- Schumer box
+		- Promo disclosures
+	- **Mortgage Prequalification**
+		- Varies state by state
+		- **ASSUMPTION: I will assume California for this project**
+	- **Ubiquitous**
+		- UDAAP: the catch-all "unfair, deceptive, or abusive" standard
+		- Text and call consent must be specific and documented
+		- You must be able to opt out of emails
+	- **Affiliates**
+		- Must disclose they're paid
+		- Clearpath is liable for claims affiliates make
+		- Digital comparison shopping tools are also subject to these rules
+- Another contributor to the bottleneck is the innate conflict between throughput and auditability. Throughout the industry, the consensus records kept seem to be:
+	- Final approved asset
+	- disclosures
+	- evidence of how it was reviewed/approved
+	- **ASSUMPTION: These records are an educated assumption that I will be using throughout this project**
 
  **Who is involved in the approval process? Who are our users?**
 - All educated assumptions

@@ -5,7 +5,7 @@ An internal marketing compliance review tool for Clearpath. Marketing assets are
 ## Tech stack
 
 - **[Next.js](https://nextjs.org)** (App Router, TypeScript) — frontend and server routes
-- **[Tailwind CSS](https://tailwindcss.com)** + **[shadcn/ui](https://ui.shadcn.com)** — styling and components
+- **Plain CSS + design tokens** (`src/styles/`) — one token sheet, cascade layers per design stage
 - **[Supabase](https://supabase.com)** — Postgres, auth, storage (via `@supabase/ssr`)
 - **[Vercel](https://vercel.com)** — hosting and deployments
 
@@ -63,6 +63,10 @@ supabase db push                              # apply migrations to the hosted D
 supabase gen types typescript --linked > src/lib/supabase/database.types.ts
 ```
 
+- `20261205120000_core_schema.sql`: tables, permission helpers, hard-rule triggers (immutable versions, append-only audit trail, publish only after final sign-off, separation of duties), RLS and the `asset-files` storage bucket.
+- `20261205120100_reference_data.sql`: permission matrix, products, affiliates, checklist templates, disclosure kinds.
+- `supabase/seed.sql`: demo data (15 users across all 7 roles, 30 assets across every stage). Apply with `supabase db push --remote --include-seed`. Demo users have no password.
+
 ## Deployment
 
 The GitHub repo is connected to Vercel:
@@ -77,12 +81,17 @@ Env vars are managed in Vercel → Project → Settings → Environment Variable
 ```
 src/
   app/                 # routes (App Router)
-  components/ui/       # shadcn/ui components
+    login/             # sign-in (no app shell)
+    (app)/             # pages inside the shell: Queue, Review Workspace, New Submission, Library, Permissions
+  components/          # app shell + shared UI kit
+  lib/mock-data.ts     # wireframe data (until pages read from Supabase)
   lib/supabase/        # Supabase clients: browser, server, and proxy session refresh
+  styles/              # tokens.css + layout/type/color, components, page assembly
   proxy.ts             # runs before each request; refreshes the Supabase session
 supabase/
   config.jsonc         # Supabase CLI config
   migrations/          # SQL migrations
+  seed.sql             # demo data
 docs/                  # research and design notes
 ```
 

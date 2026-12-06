@@ -1,0 +1,137 @@
+/*
+ * Clearpath design tokens: every value lives here, by stage.
+ * Components use var(--token) only, never literal values or palette swatches.
+ */
+@layer tokens {
+  :root {
+    /* == layout == */
+    --sidebar-width: 232px;
+    --sidebar-width-collapsed: 64px;
+    --topbar-height: 56px;
+    --page-gutter: 24px;
+    --region-gap: 16px;
+
+    /* Review Workspace */
+    --ws-viewer-share: 65fr;
+    --ws-panel-share: 35fr;
+    --ws-panel-min: 360px;
+    --ws-creative-width: 600px;
+    --ws-stage-count: 8;
+    --ws-tab-count: 5;
+
+    /* Queue */
+    --q-tile-height: 96px;
+    --q-strip-height: 48px;
+    --q-table-row-height: 56px;
+    --q-table-min-width: 960px;
+    --q-column-min: 220px;
+    --q-col-asset: 3fr;
+    --q-col-product: 1.1fr;
+    --q-col-channel: 1fr;
+    --q-col-stage: 1.3fr;
+    --q-col-assignee: 1.3fr;
+    --q-col-risk: 0.9fr;
+    --q-col-age: 0.7fr;
+    --q-col-due: 0.9fr;
+
+    /* New Submission */
+    --sub-progress-width: 200px;
+    --sub-section-gap: 32px;
+    --sub-drop-height: 40vh;
+    --sub-thumb-width: 320px;
+
+    /* Library */
+    --lib-filter-width: 240px;
+    --lib-search-height: 36px;
+    --lib-grid-cols: 4;
+    --lib-drawer-width: 480px;
+    --lib-scrim: color-mix(in srgb, var(--palette-graphite) 28%, transparent);
+
+    /* Login */
+    --login-offset: 12vh;
+    --login-card-width: 400px;
+
+    /* Permissions */
+    --perm-rowhead-width: 300px;
+    --perm-cell-size: 24px;
+
+    /* == type == */
+    --font-display: var(--font-hanken), "Hanken Grotesk", sans-serif;
+    --font-body: var(--font-instrument), "Instrument Sans", sans-serif;
+    --font-body-axes: "wdth" 92;
+    --font-mono: var(--font-plex-mono), "IBM Plex Mono", monospace;
+    --weight-body: 400;
+    --weight-strong: 600;
+    --weight-display: 600;
+    --tracking-display: -0.015em;
+    --tracking-label: 0.08em;
+
+    --size-body: 12px;
+    --leading-body: 1.35;
+    --size-small: 11px;
+    --size-label: 10px;
+    --size-h3: 14px;
+    --size-h2: 16px;
+    --size-h1: 21px;
+    --size-stat: 24px;
+    --leading-tight: 1.15;
+
+    /* == color: palette == */
+    --palette-paper: #f3f5f8;
+    --palette-chalk: #ffffff;
+    --palette-mist: #d9dfe7;
+    --palette-pewter: #556170;
+    --palette-graphite: #1e252d;
+    --palette-slate: #34557a;
+    --palette-slate-deep: #253244;
+    --palette-moss: #4a6f55;
+    --palette-brick: #9a4038;
+    --palette-ochre: #8a6420;
+
+    /* == color: roles == */
+    --bg: var(--palette-paper);
+    --surface: var(--palette-chalk);
+    --ink: var(--palette-graphite);
+    --ink-muted: var(--palette-pewter);
+    --line: var(--palette-mist);
+    --line-strong: var(--palette-pewter);
+    --accent: var(--palette-slate);
+    --accent-ink: var(--palette-chalk);
+    --chrome: var(--palette-slate-deep);
+    --chrome-ink: var(--palette-chalk);
+    --status-pass: var(--palette-moss);
+    --status-fail: var(--palette-brick);
+    --status-warn: var(--palette-ochre);
+    --status-escalated: var(--palette-slate-deep);
+
+    /* surfaces */
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-lg: 8px;
+    --radius-pill: 999px;
+    --border-width: 1px;
+    --shadow-card: 0 1px 2px color-mix(in srgb, var(--palette-graphite) 6%, transparent),
+      0 1px 3px color-mix(in srgb, var(--palette-graphite) 4%, transparent);
+    --shadow-overlay: 0 2px 6px color-mix(in srgb, var(--palette-graphite) 6%, transparent),
+      0 12px 32px color-mix(in srgb, var(--palette-graphite) 16%, transparent);
+
+    /* == components == */
+    --control-height: 30px;
+    --control-height-sm: 24px;
+    --control-pad-x: 10px;
+    --table-row-height: 44px;
+    --table-row-height-dense: 34px;
+    --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    --tint-hover: 5%;
+    --tint-status: 9%;
+    --tint-border: 35%;
+    --drawer-width: 480px;
+    --avatar-size: 22px;
+    --avatar-size-lg: 30px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+  }
+}
