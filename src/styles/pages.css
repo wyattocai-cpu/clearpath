@@ -368,6 +368,59 @@
   .pin.active {
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px color-mix(in srgb, var(--status-fail) 40%, transparent);
   }
+
+  /* Comments drawn on the asset, and the comment tool */
+  .markup {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none; /* the asset stays usable (PDF scroll, links) except while drawing */
+  }
+  .markup .pin,
+  .markup-form,
+  .markup-sheet {
+    pointer-events: auto;
+  }
+  .markup-sheet {
+    position: absolute;
+    inset: 0;
+    cursor: crosshair;
+    touch-action: none;
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
+  .markup-box {
+    position: absolute;
+    border: 2px solid var(--status-fail);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--status-fail) 10%, transparent);
+  }
+  .markup-box.active {
+    background: color-mix(in srgb, var(--status-fail) 20%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-fail) 30%, transparent);
+  }
+  .markup-box.draft {
+    border-style: dashed;
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  .markup-box > .pin {
+    left: -11px;
+    top: -11px;
+  }
+  .markup-point {
+    position: absolute;
+  }
+  .markup-point > .pin {
+    left: 0;
+    top: 0;
+  }
+  .markup-form {
+    position: absolute;
+    z-index: 3;
+    width: min(300px, 90%);
+    padding: var(--space-3);
+    font-family: var(--font-body);
+  }
   .ws-panel {
     position: sticky;
     top: calc(var(--topbar-height) + var(--page-gutter));
@@ -408,6 +461,9 @@
     align-items: flex-end;
     gap: var(--space-2);
     margin-top: var(--space-3);
+  }
+  .ws-compose > .row {
+    align-self: stretch;
   }
   @media (max-width: 960px) {
     .ws-split {
@@ -1565,12 +1621,22 @@
     gap: 4px;
     font-size: var(--size-small);
   }
-  .ai-hint .row {
-    gap: 6px;
-    align-items: baseline;
+  /* Badge on the left, note beside it; wrapped lines stay in the note's column. */
+  .ai-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-2);
+    line-height: 1.45;
+  }
+  .ai-line .tag {
+    margin-top: 1px;
+    white-space: nowrap;
   }
   .ai-hint .override {
+    margin-left: 2px;
     padding-left: var(--space-2);
     border-left: 2px solid var(--line);
+    line-height: 1.45;
   }
 }

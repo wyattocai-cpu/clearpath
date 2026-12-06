@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, Download, Eye, Info, Lock, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, BellRing, Download, Eye, EyeOff, Info, Lock, MessageSquarePlus, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Avatar, Badge, DueTag, NudgeMark, Person, Pill, StagePill } from "@/components/kit";
 import { useCurrentUser, useDirectory } from "@/components/user-context";
@@ -11,6 +11,7 @@ import { type ActionResult, type Move, addComment, brandApprove, moveReview, nud
 import type { AssetDetail, ChecklistItem, CommentItem } from "@/lib/data/detail";
 import { type CheckResult, type Risk, type Stage, STAGES, formatAge, isStuck, isSubmitterOnly, riskTone, roleName } from "@/lib/mock-data";
 import { waitingOnReviewers, whereIs } from "@/lib/where";
+import { type Area, Markup } from "./markup";
 
 type Tab = "checklist" | "comments" | "history" | "disclosures" | "audit";
 
@@ -32,6 +33,10 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const compare = compareWith !== null && compareWith !== version;
   const [zoom, setZoom] = useState(100);
   const [activePin, setActivePin] = useState<number | null>(null);
+  /** The comment tool: drag over the asset to highlight an area and comment on it. */
+  const [drawing, setDrawing] = useState(false);
+  /** Comments drawn on the asset can cover what they point at, so anyone can hide them. */
+  const [showMarkup, setShowMarkup] = useState(true);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(
     justSubmitted ? { text: `Submitted v${asset.version} for review. You’ll be notified when reviewers respond.` } : null,
   );
@@ -73,6 +78,29 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
   const canTriage = !closed && me.can("review.triage") !== "off";
   const canRestore = isOwner && me.can("asset.submit") !== "off" && stage !== "withdrawn";
   const versionId = (n: number) => versions.find((v) => v.version === n)?.id;
+  const canAnnotate = allowed("comment.create") && !viewingOld;
+  const pins = comments.filter((c) => c.pin && !c.resolved && c.version === version);
+  /** Point at a comment on the asset (showing the markup if it was hidden). */
+  const showPin = (p: number | null) => {
+    setActivePin(p);
+    if (p) setShowMarkup(true);
+  };
+  const startDrawing = () => {
+    setShowMarkup(true);
+    setDrawing(true);
+  };
+  const postArea = (area: Area, body: string) => {
+    setDrawing(false);
+    setTab("comments");
+    run(() => addComment({ assetId: asset.dbId!, versionId: asset.versionId!, body, anchor: area }), "Comment posted on the asset.");
+  };
+  // Esc leaves the comment tool.
+  useEffect(() => {
+    if (!drawing) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawing(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawing]);
   const restore = (n: number) => {
     const id = versionId(n);
     if (!id || !window.confirm(`Restore v${n}? It is submitted again as v${asset.version + 1} and goes back through review.`)) return;
@@ -352,6 +380,28 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                   ))}
               </select>
             )}
+            {canAnnotate && (
+              <button
+                type="button"
+                className="btn sm"
+                aria-pressed={drawing}
+                onClick={() => (drawing ? setDrawing(false) : startDrawing())}
+                title="Highlight an area of the asset and comment on it"
+              >
+                <MessageSquarePlus size={13} /> Comment on asset
+              </button>
+            )}
+            {pins.length > 0 && (
+              <button
+                type="button"
+                className="btn sm ghost"
+                onClick={() => setShowMarkup((v) => !v)}
+                title={showMarkup ? "Hide comments drawn on the asset to see what's underneath" : "Show comments on the asset"}
+              >
+                {showMarkup ? <EyeOff size={13} /> : <Eye size={13} />} {showMarkup ? "Hide comments" : `Show comments (${pins.length})`}
+              </button>
+            )}
+            {drawing && <span className="small muted">Drag over the asset to highlight an area, or click a spot. Esc to cancel.</span>}
             <div className="ws-zoom">
               <button type="button" className="icon-btn" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(50, z - 10))}>
                 <Minus size={13} />
@@ -369,17 +419,26 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
           </div>
           <div className="ws-canvas">
             <div className={`ws-creatives ${compare ? "compare" : ""}`} style={{ zoom: zoom / 100 }}>
-              {compare && <Creative detail={detail} version={compareWith!} label={`v${compareWith}`} pins={[]} />}
+              {compare && <Creative detail={detail} version={compareWith!} label={`v${compareWith}`} />}
               <Creative
                 detail={detail}
                 version={version}
                 label={compare ? `v${version}` : undefined}
-                pins={comments.filter((c) => c.pin && !c.resolved && c.version === version)}
-                activePin={activePin}
-                onPin={(p) => {
-                  setActivePin(p);
-                  setTab("comments");
-                }}
+                overlay={
+                  <Markup
+                    pins={pins}
+                    visible={showMarkup}
+                    activePin={activePin}
+                    onPin={(p) => {
+                      setActivePin(p);
+                      setTab("comments");
+                    }}
+                    drawing={drawing && canAnnotate}
+                    pending={pending}
+                    onPost={postArea}
+                    onCancel={() => setDrawing(false)}
+                  />
+                }
               />
             </div>
           </div>
@@ -467,7 +526,7 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
                           item={it}
                           editable={canCheck && !pending}
                           pin={comments.find((c) => c.checklistItemId === it.id)?.pin ?? null}
-                          onPin={(p) => setActivePin(p)}
+                          onPin={showPin}
                           onSet={(r, note) => run(() => setCheckResult(it.id, r, note))}
                         />
                       ))}
@@ -480,8 +539,9 @@ export function Workspace({ detail }: { detail: AssetDetail }) {
               <CommentsTab
                 comments={comments}
                 activePin={activePin}
-                setActivePin={setActivePin}
+                setActivePin={showPin}
                 canComment={allowed("comment.create")}
+                onMark={canAnnotate ? startDrawing : undefined}
                 onResolve={(c) => run(() => setCommentResolved(c.id, !c.resolved))}
                 onPost={(body) => run(() => addComment({ assetId: asset.dbId!, versionId: asset.versionId!, body }), "Comment posted.")}
                 pending={pending}
@@ -661,7 +721,7 @@ function CheckRow({
         <p className="guidance">{item.guidance}</p>
         {item.ai && (
           <div className="ai-hint">
-            <div className="row">
+            <div className="ai-line">
               <span className="tag ai">
                 <Sparkles size={9} aria-hidden /> {item.ai.verdict === "flagged" ? "AI flagged" : item.ai.verdict === "ok" ? "AI: looks OK" : "AI: can’t tell"}
               </span>
@@ -724,12 +784,15 @@ function CommentsTab({
   canComment,
   onResolve,
   onPost,
+  onMark,
   pending,
 }: {
   comments: CommentItem[];
   activePin: number | null;
   setActivePin: (p: number | null) => void;
   canComment: boolean;
+  /** Start the comment tool on the asset, when the user may use it. */
+  onMark?: () => void;
   onResolve: (c: CommentItem) => void;
   onPost: (body: string) => void;
   pending: boolean;
@@ -808,9 +871,16 @@ function CommentsTab({
           }}
         >
           <textarea className="textarea" placeholder="Add a comment… mention someone with @Full Name" value={draft} onChange={(e) => setDraft(e.target.value)} />
-          <button type="submit" className="btn sm primary" disabled={!draft.trim() || pending}>
-            Comment
-          </button>
+          <div className="row">
+            {onMark && (
+              <button type="button" className="btn sm ghost" onClick={onMark}>
+                <MessageSquarePlus size={13} /> Highlight an area instead
+              </button>
+            )}
+            <button type="submit" className="btn sm primary" style={{ marginLeft: "auto" }} disabled={!draft.trim() || pending}>
+              Comment
+            </button>
+          </div>
         </form>
       ) : (
         <p className="hint" style={{ marginTop: 12 }}>Your role can’t comment on this asset.</p>
@@ -874,32 +944,17 @@ function Creative({
   detail,
   version,
   label,
-  pins,
-  activePin,
-  onPin,
+  overlay,
 }: {
   detail: AssetDetail;
   version: number;
   label?: string;
-  pins: CommentItem[];
-  activePin?: number | null;
-  onPin?: (p: number) => void;
+  /** Comments drawn on the asset, and the comment tool. */
+  overlay?: React.ReactNode;
 }) {
   const { asset } = detail;
   const disclosures = detail.disclosuresByVersion[version] ?? detail.disclosures;
   const v = detail.versions.find((x) => x.version === version);
-  const pinButtons = pins.map((c) => (
-    <button
-      key={c.id}
-      type="button"
-      className={`pin ${activePin === c.pin ? "active" : ""}`}
-      style={{ left: `${(c.anchor?.x ?? 0.5) * 100}%`, top: `${(c.anchor?.y ?? 0.5) * 100}%` }}
-      onClick={() => onPin?.(c.pin!)}
-      aria-label={`Comment pin ${c.pin}${c.code ? `: ${c.code}` : ""}`}
-    >
-      {c.pin}
-    </button>
-  ));
 
   // The uploaded file itself, when it's in storage.
   if (v?.fileUrl) {
@@ -913,7 +968,7 @@ function Creative({
           ) : (
             <iframe src={v.fileUrl} title={`${asset.name}, v${version}`} sandbox={v.mimeType === "text/html" ? "" : undefined} />
           )}
-          {pinButtons}
+          {overlay}
         </div>
         <a className="small link" href={v.fileUrl} target="_blank" rel="noreferrer">
           Open {v.fileName}
@@ -957,7 +1012,7 @@ function Creative({
           ))}
           <p>Clearpath Financial · 100 Market St, San Francisco, CA 94105 · Unsubscribe</p>
         </div>
-        {pinButtons}
+        {overlay}
       </div>
     </div>
   );
