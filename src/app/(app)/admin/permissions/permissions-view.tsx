@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState, useTransition } from "react";
-import { Info, Lock, Plus, Search } from "lucide-react";
+import { Check, Info, Lock, Minus, Plus, Search } from "lucide-react";
 import { Avatar, Pill } from "@/components/kit";
 import { savePermissions, setUserActive } from "@/lib/actions/admin";
 import type { DirectoryUser } from "@/lib/data/queries";
@@ -99,7 +99,7 @@ export function PermissionsView({
         <>
           <div className="card flush perm-card">
             <div className="perm-legend">
-              <span className="row"><span className="perm-cell on">✓</span> Allowed</span>
+              <span className="row"><span className="perm-cell on"><Check size={13} strokeWidth={2.5} /></span> Allowed</span>
               <span className="row"><span className="perm-cell own" /> Own / assigned only</span>
               <span className="row"><span className="perm-cell">–</span> Not allowed</span>
               <span className="row"><span className="perm-cell changed" /> Unsaved change</span>
@@ -150,7 +150,7 @@ export function PermissionsView({
                                   disabled={!isAdmin}
                                   onClick={() => cycle(p.key, r.key)}
                                 >
-                                  {state === "on" ? "✓" : state === "off" ? "–" : ""}
+                                  {state === "on" ? <Check size={13} strokeWidth={2.5} aria-hidden /> : state === "off" ? <Minus size={13} strokeWidth={2.5} aria-hidden /> : null}
                                 </button>
                               </td>
                             );

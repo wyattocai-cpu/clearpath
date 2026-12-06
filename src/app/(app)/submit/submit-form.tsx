@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, FileText, Sparkles, Upload } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, FileText, Sparkles, Upload } from "lucide-react";
 import { Pill, RiskPill } from "@/components/kit";
 import { useCurrentUser } from "@/components/user-context";
 import { runAiPrecheck, type PrecheckItem } from "@/lib/actions/precheck";
@@ -637,7 +637,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
             <li key={s.id}>
               <button type="button" className={`sub-step ${s.done ? "done" : ""} ${i === currentIdx ? "current" : ""}`} onClick={() => scrollTo(s.id)}>
                 <span className="marker" aria-hidden>
-                  {s.done ? "✓" : ""}
+                  {s.done && <Check size={11} strokeWidth={3} />}
                 </span>
                 {s.label}
               </button>
@@ -775,7 +775,7 @@ function SubmitFormInner({ ref_: ref }: { ref_: SubmitRefData }) {
 function SectionHead({ n, title, done, current, meta }: { n: number; title: string; done?: boolean; current?: boolean; meta?: string }) {
   return (
     <div className="sub-section-head">
-      <span className={`sub-num ${done ? "done" : ""} ${current ? "current" : ""}`}>{done ? "✓" : n}</span>
+      <span className={`sub-num ${done ? "done" : ""} ${current ? "current" : ""}`}>{done ? <Check size={12} strokeWidth={3} aria-label="Done" /> : n}</span>
       <h2>{title}</h2>
       {meta && (
         <span className="small muted" style={{ marginLeft: "auto" }}>

@@ -860,9 +860,15 @@
     color: var(--ink);
   }
   .stages li.done::before {
-    content: "✓";
-    color: var(--accent);
-    font-weight: var(--weight-strong);
+    /* lucide "check" */
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+    vertical-align: -1px;
+    background: var(--accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
   }
   .stages li.current {
     border-top-color: var(--accent);

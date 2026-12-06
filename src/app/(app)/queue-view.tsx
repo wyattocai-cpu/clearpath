@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, BellRing, CalendarClock, ChevronDown, LayoutGrid, Plus, Settings2, Table2, X } from "lucide-react";
+import { ArrowDown, BellRing, CalendarClock, Check, ChevronDown, LayoutGrid, Plus, Settings2, Table2, X } from "lucide-react";
 import { Avatar, Badge, DueTag, NudgeMark, Person, RiskPill, StagePill, Thumb } from "@/components/kit";
 import { dueThisWeek } from "@/lib/due";
 import { useCatalog, useCurrentUser, useDirectory } from "@/components/user-context";
@@ -506,7 +506,7 @@ function Menu({
                 if (!keepOpen) setOpen(false);
               }}
             >
-              {it.checked !== undefined && <span style={{ width: 12 }}>{it.checked ? "✓" : ""}</span>}
+              {it.checked !== undefined && <span style={{ width: 13, display: "inline-flex" }}>{it.checked && <Check size={13} strokeWidth={2.5} aria-hidden />}</span>}
               {it.label}
             </button>
           ))}
