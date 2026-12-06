@@ -1077,9 +1077,9 @@
   /* ---- Board card ---- */
   .board-card {
     display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
-    gap: 4px var(--space-3);
-    padding: var(--space-3);
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 6px var(--space-2);
+    padding: 10px;
     background: var(--surface);
     border: var(--border-width) solid var(--line);
     border-radius: var(--radius);
@@ -1090,22 +1090,24 @@
     border-color: var(--line-strong);
   }
   .board-card .thumb {
-    grid-row: span 2;
-    width: 52px;
-    height: 52px;
+    width: 36px;
+    height: 36px;
   }
-  /* Names get two lines before truncating. */
+  /* Names get up to three lines before truncating. */
   .board-card .name {
+    align-self: center;
     font-weight: var(--weight-strong);
     line-height: 1.3;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .board-card .sub {
+    grid-column: 1 / -1;
     color: var(--ink-muted);
     font-size: var(--size-small);
+    line-height: 1.4;
   }
   .board-card .foot {
     grid-column: 1 / -1;

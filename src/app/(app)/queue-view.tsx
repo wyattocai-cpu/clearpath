@@ -358,8 +358,10 @@ function QueueBoard({ list, onOpen }: { list: Asset[]; onOpen: (a: Asset) => voi
                   <Thumb asset={a} />
                   <div className="name">{a.name}</div>
                   <div className="sub">
-                    {a.product} · {a.channel}
-                    <span className="mono"> · {a.id}</span>
+                    <div>
+                      {a.product} · {a.channel}
+                    </div>
+                    <div className="mono">{a.id}</div>
                   </div>
                   <div className="foot">
                     <RiskPill risk={a.risk} />

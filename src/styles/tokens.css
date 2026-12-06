@@ -24,7 +24,7 @@
     --q-strip-height: 48px;
     --q-table-row-height: 56px;
     --q-table-min-width: 960px;
-    --q-column-min: 264px;
+    --q-column-min: 0px;
     --q-col-asset: 3fr;
     --q-col-product: 1.1fr;
     --q-col-channel: 1fr;
